@@ -7,9 +7,17 @@ on:
   pull_request:
     branches: [main]
     types: [opened, edited, reopened, synchronize]
+  # The release workflow dispatches this on its pull request's branch: pull requests opened
+  # with the built-in token start no pull_request runs, and this check is required.
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Pull request title to check
+        type: string
+        required: true
 
 concurrency:
-  group: cw-pr-title-${{ github.event.pull_request.number }}
+  group: cw-pr-title-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -24,14 +32,14 @@ jobs:
       # The base branch's checker, so a pull request cannot loosen its own check.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
       - name: Check the title
         env:
-          TITLE: ${{ github.event.pull_request.title }}
+          TITLE: ${{ github.event.pull_request.title || inputs.title }}
         run: |
           if [ ! -f cw/release/title.ts ]; then
             echo "The base branch has no checker yet; skipping."

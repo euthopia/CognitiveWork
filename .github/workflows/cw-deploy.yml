@@ -45,17 +45,15 @@ permissions:
   deployments: write
 
 jobs:
-  deploy:
-    name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+  check:
+    name: Check ${{ inputs.version }} may go to ${{ inputs.environment }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       ENVIRONMENT: ${{ inputs.environment }}
       VERSION: ${{ inputs.version }}
       ROLLBACK: ${{ inputs.rollback == true }}
-      # Set the repository variable once hosting is chosen; until then deploys are dry runs.
-      CW_DEPLOY_TARGET: ${{ vars.CW_DEPLOY_TARGET }}
     steps:
       - name: Refuse runs from other branches
         if: github.ref != 'refs/heads/main'
@@ -92,6 +90,42 @@ jobs:
           flags=()
           [ "$ROLLBACK" = true ] && flags+=(--rollback)
           bun cw/release/cli.ts check-promotion "$ENVIRONMENT" "$VERSION" "$RUNNER_TEMP/history.json" "${flags[@]}"
+
+  # UAT and Prod wait here for a reviewer's approval (Settings → Environments →
+  # approve-uat / approve-prod). The gate is its own environment so GitHub's automatic
+  # deployment records never mix with the sit/uat/prod history the policy reads.
+  approve:
+    name: Approve ${{ inputs.version }} for ${{ inputs.environment }}
+    needs: check
+    if: inputs.environment != 'sit'
+    environment: approve-${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "Approved $VERSION for $ENVIRONMENT."
+        env:
+          VERSION: ${{ inputs.version }}
+          ENVIRONMENT: ${{ inputs.environment }}
+
+  deploy:
+    name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+    needs: [check, approve]
+    if: always() && needs.check.result == 'success' && (needs.approve.result == 'success' || needs.approve.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      ROLLBACK: ${{ inputs.rollback == true }}
+      # Set the repository variable once hosting is chosen; until then deploys are dry runs.
+      CW_DEPLOY_TARGET: ${{ vars.CW_DEPLOY_TARGET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
       - name: Record the deployment
         id: record
         run: |

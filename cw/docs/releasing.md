@@ -34,11 +34,11 @@ nuphos/nuphos ──weekly sync PR (merge commit)                      ▼
    paragraph in the description.
 3. Wait for **CW CI ok** and **Conventional Commit title**, then **Squash and merge**.
 
-GitHub Free has no branch protection for private repositories, so nothing stops a direct push
-to `main` or a merge with failing checks. Don't do either: CI and the changelog both assume
-that everything reaches `main` through a reviewed pull request. Making the repository public, or
-moving to GitHub Pro or Team, turns on branch protection and environment approvals. Then
-require **CW CI ok** and **Conventional Commit title** on `main`.
+`main` is protected by the **main** ruleset: changes arrive only through pull requests that
+pass **CW CI ok** and **Conventional Commit title**, and force pushes and deletion are blocked.
+The repository admin can bypass the rules on a pull request for an emergency; use that only
+when a check itself is broken. The ruleset, the environment approvals and free Actions minutes
+all depend on the repository staying public. Making it private on GitHub Free turns them off.
 
 ## Versions and the changelog
 
@@ -69,8 +69,15 @@ Locally, `bun cw/release/cli.ts next` prints the version the next release would 
 
 - **SIT** gets every new release automatically.
 - **UAT**: Actions → **CW Deploy** → environment `uat`, version `cw-vX.Y.Z`. Allowed only if
-  that version deployed successfully to SIT.
-- **Prod**: the same with `prod`. Allowed only if that version deployed successfully to UAT.
+  that version deployed successfully to SIT. It then waits for a reviewer to approve it.
+- **Prod**: the same with `prod`. Allowed only if that version deployed successfully to UAT, and
+  also waits for approval.
+
+The policy is checked before anyone is asked to approve, so an approver only sees valid
+promotions. Approvals come from the `approve-uat` and `approve-prod` environments
+(Settings → Environments). Add reviewers there as the team grows, and turn on
+**Prevent self-review** once more than one person can approve. A rollback goes through the same
+approval.
 
 The same tag moves through all three: build an artifact once from the tag, and let only
 configuration differ between environments. Every deploy is recorded as a GitHub Deployment
@@ -125,14 +132,16 @@ When Prod (or UAT) is broken by a release:
 - [ ] **CW_SYNC_TOKEN** secret: a fine-grained personal access token for this repository only,
       with Contents, Pull requests and Workflows set to read and write. An expiry of up to a
       year is fine; put a renewal reminder in your calendar.
-- [ ] Repository settings (already applied): squash and merge commits allowed, rebase
-      merges off, squash commits use the PR title and description, merged branches deleted.
-      Actions: read-only default token, allowed to create pull requests.
+- [x] Repository settings: squash and merge commits allowed, rebase merges off, squash
+      commits use the PR title and description, merged branches deleted. Actions: read-only
+      default token, allowed to create pull requests.
+- [x] The **main** ruleset and the `approve-uat` / `approve-prod` environments.
 - [ ] When hosting is chosen: see "Hosting is not chosen yet" above.
 
 ## Cost
 
 Everything here runs on free Linux runners. A typical PR uses a few minutes; a release runs
 the full suite once (about half an hour). Nothing runs on a schedule except the weekly sync and
-guard (seconds each). GitHub Free includes 2,000 Linux minutes a month for private
-repositories. Upstream's macOS, iOS and end-to-end jobs are not run here.
+guard (seconds each). Standard runners are free for public repositories. If the repository ever
+goes private again, GitHub Free includes 2,000 Linux minutes a month. Upstream's macOS, iOS
+and end-to-end jobs are not run here.

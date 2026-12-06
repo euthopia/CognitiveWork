@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     env:
@@ -77,6 +78,10 @@ jobs:
           else
             gh pr create --base main --head "$branch" --title "$title" --body "$body"
           fi
+          # Pull requests opened with the built-in token start no pull_request runs, so start
+          # the two required checks on the branch directly.
+          gh workflow run cw-ci.yml --ref "$branch" -f full=false
+          gh workflow run cw-pr-title.yml --ref "$branch" -f title="$title"
           echo "Release pull request for cw-v$VERSION is open." >> "$GITHUB_STEP_SUMMARY"
 
   detect:
