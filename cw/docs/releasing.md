@@ -85,17 +85,13 @@ configuration differ between environments. Every deploy is recorded as a GitHub 
 Run CW Deploy from `main`: the policy and `cw/deploy/deploy.sh` always come from `main`, and
 only the application comes from the tag.
 
-### Hosting is not chosen yet
+### Hosting
 
-Deploys are **dry runs**: the policy, the records and the run summary are real, and nothing is
-applied anywhere. To go live:
-
-1. Pick the target (the repo ships `deploy/helm`, `deploy/compose` and `deploy/railway`).
-2. Add its branch to `cw/deploy/deploy.sh`. A commented Helm example is there.
-3. Store its credentials as repository secrets per environment (`SIT_…`, `UAT_…`, `PROD_…`),
-   pass them to the Deploy step in `cw-deploy.yml`, and set the repository variable
-   `CW_DEPLOY_TARGET`.
-4. Give each environment its own database and storage. Never share Prod data with SIT or UAT.
+The environments run on the free stack in [hosting.md](hosting.md): Cloudflare at the edge,
+an Oracle Cloud Always Free VM per host group, and `cw/deploy/deploy.sh`'s `compose-ssh` target.
+Until `cw/deploy/setup-wizard.sh` has been run and the repository variable `CW_DEPLOY_TARGET`
+is `compose-ssh`, deploys are **dry runs**: the policy, the records and the run summary are
+real, and nothing is applied anywhere.
 
 ## Rollback runbook
 
@@ -136,7 +132,7 @@ When Prod (or UAT) is broken by a release:
       commits use the PR title and description, merged branches deleted. Actions: read-only
       default token, allowed to create pull requests.
 - [x] The **main** ruleset and the `approve-uat` / `approve-prod` environments.
-- [ ] When hosting is chosen: see "Hosting is not chosen yet" above.
+- [ ] Hosting: run `cw/deploy/setup-wizard.sh nonprod`, then `prod` ([hosting.md](hosting.md)).
 
 ## Cost
 

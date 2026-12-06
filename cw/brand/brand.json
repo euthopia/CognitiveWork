@@ -1,0 +1,28 @@
+{
+  "name": "CognitiveWork",
+  "tagline": "AI coworkers for the whole team",
+  "domain": "cognitivexr.app",
+  "attribution": "Based on Nuphos (Apache-2.0)",
+  "ids": {
+    "desktop": "app.cognitivexr.desktop",
+    "ios": "app.cognitivexr.ios",
+    "android": "app.cognitivexr.android",
+    "scheme": "cognitivework"
+  },
+  "environments": {
+    "sit": {
+      "api": "https://sit-api.cognitivexr.app",
+      "runtime": "https://sit-runtime.cognitivexr.app"
+    },
+    "uat": {
+      "api": "https://uat-api.cognitivexr.app",
+      "runtime": "https://uat-runtime.cognitivexr.app"
+    },
+    "prod": { "api": "https://api.cognitivexr.app", "runtime": "https://runtime.cognitivexr.app" }
+  },
+  "email": { "from": "CognitiveWork <no-reply@cognitivexr.app>" },
+  "images": {
+    "backend": "ghcr.io/euthopia/cognitivework-backend",
+    "runtime": "ghcr.io/nuphos/runtime"
+  }
+}

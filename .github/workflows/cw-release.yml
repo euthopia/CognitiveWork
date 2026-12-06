@@ -5,8 +5,8 @@ name: CW Release
 #      version from the pull request titles merged since the last release, writes its
 #      CHANGELOG.md section and opens a "chore(release): cw-vX.Y.Z" pull request.
 #   2. Squash-merge that pull request. The push to main then runs the full CI on the merged
-#      commit, tags it cw-vX.Y.Z, publishes a GitHub Release with the same notes and deploys
-#      it to SIT. Promote to UAT and Prod with CW Deploy.
+#      commit, tags it cw-vX.Y.Z, publishes a GitHub Release with the same notes, builds the
+#      backend image ghcr.io/<owner>/cognitivework-backend:cw-vX.Y.Z and deploys it to SIT. Promote to UAT and Prod with CW Deploy.
 
 on:
   workflow_dispatch:
@@ -143,13 +143,101 @@ jobs:
           gh release create "cw-v$VERSION" --verify-tag --title "cw-v$VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" --latest
 
+  # The backend image, built once from the tagged commit and promoted unchanged through
+  # SIT, UAT and Prod. Native runners per architecture (free for public repositories);
+  # Oracle's Always Free VMs are ARM.
+  image:
+    name: Build backend image (${{ matrix.arch }})
+    needs: [detect, publish]
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/cognitivework-backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: cw-v${{ needs.detect.outputs.version }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=cw-v${{ needs.detect.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=CognitiveWork backend
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
+      - name: Save the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          retention-days: 1
+
+  image-manifest:
+    name: Tag the backend image cw-v${{ needs.detect.outputs.version }}
+    needs: [detect, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/cognitivework-backend
+      TAG: cw-v${{ needs.detect.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Create the multi-arch tag
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # No floating "latest": environments always pin a release tag (or its digest).
+          # shellcheck disable=SC2046 # one argument per digest file
+          docker buildx imagetools create -t "$IMAGE:$TAG" $(printf "$IMAGE@sha256:%s " *)
+          docker buildx imagetools inspect "$IMAGE:$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+
   deploy-sit:
     name: Deploy to SIT
-    needs: [detect, publish]
+    needs: [detect, image-manifest]
     permissions:
       contents: read
       deployments: write
     uses: ./.github/workflows/cw-deploy.yml
+    # The deploy credentials are repository secrets; a called workflow sees only what it is given.
+    secrets: inherit
     with:
       environment: sit
       version: cw-v${{ needs.detect.outputs.version }}

@@ -143,11 +143,29 @@ jobs:
           ref: ${{ inputs.version }}
           path: release
           persist-credentials: false
+      - name: Install cloudflared
+        if: vars.CW_DEPLOY_TARGET == 'compose-ssh'
+        env:
+          CLOUDFLARED_VERSION: 2026.11.1
+          CLOUDFLARED_SHA256: 97bb3b02d23a5980fc9c15a1a270e692da1923f103f920d5b16d4931d5ab55e7
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/cloudflared" \
+            "https://github.com/cloudflare/cloudflared/releases/download/$CLOUDFLARED_VERSION/cloudflared-linux-amd64"
+          echo "$CLOUDFLARED_SHA256  $RUNNER_TEMP/cloudflared" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cloudflared"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Deploy
         run: bash cw/deploy/deploy.sh "$ENVIRONMENT" "$VERSION" release
-        # Add the secrets your hosting needs here, one set per environment
-        # (e.g. SIT_DEPLOY_TOKEN, UAT_DEPLOY_TOKEN, PROD_DEPLOY_TOKEN), and read them in
-        # cw/deploy/deploy.sh.
+        # Only the deployed environment's settings reach the script. Prod has its own host,
+        # key and Access token; SIT and UAT may share a host but never Prod's credentials.
+        env:
+          DEPLOY_SSH_HOST: ${{ inputs.environment == 'prod' && vars.PROD_SSH_HOST || inputs.environment == 'uat' && vars.UAT_SSH_HOST || vars.SIT_SSH_HOST }}
+          DEPLOY_SSH_USER: ${{ inputs.environment == 'prod' && vars.PROD_SSH_USER || inputs.environment == 'uat' && vars.UAT_SSH_USER || vars.SIT_SSH_USER }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ inputs.environment == 'prod' && vars.PROD_SSH_KNOWN_HOSTS || inputs.environment == 'uat' && vars.UAT_SSH_KNOWN_HOSTS || vars.SIT_SSH_KNOWN_HOSTS }}
+          DEPLOY_API_URL: ${{ inputs.environment == 'prod' && vars.PROD_API_URL || inputs.environment == 'uat' && vars.UAT_API_URL || vars.SIT_API_URL }}
+          DEPLOY_SSH_KEY: ${{ inputs.environment == 'prod' && secrets.PROD_SSH_KEY || inputs.environment == 'uat' && secrets.UAT_SSH_KEY || secrets.SIT_SSH_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ inputs.environment == 'prod' && secrets.PROD_CF_ACCESS_CLIENT_ID || inputs.environment == 'uat' && secrets.UAT_CF_ACCESS_CLIENT_ID || secrets.SIT_CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'prod' && secrets.PROD_CF_ACCESS_CLIENT_SECRET || inputs.environment == 'uat' && secrets.UAT_CF_ACCESS_CLIENT_SECRET || secrets.SIT_CF_ACCESS_CLIENT_SECRET }}
       - name: Record the result
         if: always() && steps.record.outputs.id
         env:
