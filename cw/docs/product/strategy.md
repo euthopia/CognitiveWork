@@ -263,13 +263,15 @@ recoverable.
    - update feed, sign-in copy and email sender
    - default endpoint set to our backend
      Do it through build configuration in our files.
-2. **Go live on the free stack** ([ADR 0005](../adr/0005-free-hosting-cloudflare-edge-free-vm.md),
+2. **Go live self-managed and free** ([ADR 0005](../adr/0005-free-hosting-cloudflare-edge-free-vm.md),
+   [ADR 0006](../adr/0006-self-managed-first-managed-past-volume-triggers.md),
    [hosting.md](../hosting.md)):
-   - Cloudflare for DNS, TLS, Tunnel, Access, R2 and Pages; one Oracle Always Free ARM VM for
-     SIT and UAT, another for Prod; the unchanged stack under Docker Compose.
+   - Try the whole stack locally first (`cw/deploy/local.sh`).
+   - Every data service self-managed in the compose stack (MongoDB, Redis + Sentinel, RustFS).
+     Cloudflare is the free edge (DNS, TLS, Tunnel, Access), with R2 only for off-site backups.
+     One Oracle Always Free ARM VM serves SIT and UAT, another Prod.
    - Run `cw/deploy/setup-wizard.sh`, so CW Deploy stops being a dry run.
-   - Move Prod to paid redundant hosting (Hetzner, then managed Kubernetes) before Phase 2,
-     with the same images.
+   - A component moves to a managed service only when its volume trigger in ADR 0006 fires.
 3. **Observability and backups:**
    - OpenTelemetry export, dashboards and alerts against the service levels above
    - nightly backups to R2 (`cw/deploy/backup.sh`), with a restore drill every month
@@ -316,7 +318,8 @@ recoverable.
 anything.
 
 1. The web client on the web adapter (ADR 0003). Desktop stays for power users.
-2. Managed Computers through the provisioner: scale-to-zero, per-Team quotas.
+2. Managed Computers through the provisioner: scale-to-zero, per-Team quotas. This is where
+   Managed SaaS starts. Move components to managed services as their ADR 0006 triggers fire.
 3. Onboarding: sign up → pick a Pack → connect two Connectors with OAuth → the Bot's first
    run → an Approval on the phone.
 4. Mobile approvals: push notifications and one-tap Approve or Reject (the iOS and Android
@@ -371,16 +374,21 @@ anything.
 An **Approval acceptance rate** below 80% means a Bot is guessing wrong. Fix the Skill before
 adding Bots.
 
-## 7. Business model
+## 7. Editions and business model
 
-- **Open source core, free to self-host.** That is how teams find us and why they trust us.
-- **CognitiveWork Cloud:**
-  - per-seat plans that include a managed Computer allowance
-  - extra Computer hours metered
-  - models: the customer's own account, or pass-through at cost (no margin on tokens, so we
-    are never competing with model price cuts)
-- **Marketplace:** a take rate on paid Packs.
-- **Enterprise:** SSO, policies, residency, support, self-hosted licences.
+One codebase and one set of release artifacts serve two editions
+([ADR 0006](../adr/0006-self-managed-first-managed-past-volume-triggers.md)).
+
+|             | Self-managed edition                                                                       | Managed SaaS (CognitiveWork Cloud)                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Who runs it | The customer: the same compose stack or upstream's Helm chart                              | Us, on the stack we already run for SIT, UAT and Prod                                                    |
+| When        | First: it is what we run ourselves from Phase 0                                            | When volume justifies it (Phase 2 onwards), components moving to managed services as their triggers fire |
+| Price       | Free open source core; paid support and enterprise features (SSO, policies, offline Packs) | Per seat, with a managed Computer allowance; extra Computer hours metered                                |
+| Models      | The customer's own account or API key                                                      | The customer's own account, or pass-through at cost (no margin on tokens)                                |
+
+- **Self-managed first.** Running our own stack exactly as customers will is how the
+  self-managed edition stays good, and it costs nothing until there is volume.
+- **Marketplace:** a take rate on paid Packs, in both editions.
 
 ## 8. Risks and how we handle them
 

@@ -12,17 +12,17 @@ for free, and the stack itself runs unchanged under Docker Compose on Oracle Clo
 Free Ampere VMs: 4 ARM cores and 24 GB in total, split into one VM for Prod and one for SIT
 plus UAT.
 
-| Concern                                    | Free choice                                                                                                                 |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| DNS, TLS, DDoS protection, WAF             | Cloudflare (cognitivexr.app)                                                                                                |
-| Reaching the VMs                           | Cloudflare Tunnel: outbound only, no open ports, no public IP needed                                                        |
-| Who may open SIT, UAT and runtime consoles | Cloudflare Access (Zero Trust, free up to 50 users)                                                                         |
-| File transfers and Skills storage          | Cloudflare R2 (10 GB free, no egress fees)                                                                                  |
-| Audit Journal storage                      | Bundled RustFS on the VM: R2 does not implement S3 Object Lock, which the Journal's sealing uses (R2 S3 API table, 2026-11) |
-| Website                                    | Cloudflare Pages                                                                                                            |
-| Backend and runtime                        | Docker Compose on the VM, images from GHCR (free for public repositories)                                                   |
-| Sign-in email codes                        | Resend free tier                                                                                                            |
-| Deploys                                    | GitHub Actions → SSH through Cloudflare Tunnel with an Access service token                                                 |
+| Concern                                    | Free choice                                                                                                                                                                        |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DNS, TLS, DDoS protection, WAF             | Cloudflare (cognitivexr.app)                                                                                                                                                       |
+| Reaching the VMs                           | Cloudflare Tunnel: outbound only, no open ports, no public IP needed                                                                                                               |
+| Who may open SIT, UAT and runtime consoles | Cloudflare Access (Zero Trust, free up to 50 users)                                                                                                                                |
+| File transfers, Skills and Journal storage | Bundled RustFS on the VM, self-managed ([ADR 0006](0006-self-managed-first-managed-past-volume-triggers.md)); the Journal stays there because R2 does not implement S3 Object Lock |
+| Off-site backups                           | Cloudflare R2 (10 GB free, no egress fees)                                                                                                                                         |
+| Website                                    | Cloudflare Pages                                                                                                                                                                   |
+| Backend and runtime                        | Docker Compose on the VM, images from GHCR (free for public repositories)                                                                                                          |
+| Sign-in email codes                        | Resend free tier                                                                                                                                                                   |
+| Deploys                                    | GitHub Actions → SSH through Cloudflare Tunnel with an Access service token                                                                                                        |
 
 Hostnames stay one level below the apex (`api.`, `sit-api.`, `uat-api.`), because Cloudflare's
 free certificate covers `*.cognitivexr.app` but not `*.sit.cognitivexr.app`.
