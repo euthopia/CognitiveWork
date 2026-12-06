@@ -1,0 +1,228 @@
+name: CW CI
+
+# The checks every pull request into main must pass, sized for GitHub Free: Linux runners
+# only, and only the jobs for the apps a change touches. The release workflow calls this
+# with `full: true` on the exact commit it is about to tag, so nothing ships unverified.
+# Upstream's ci.yml is disabled here (see cw-guard.yml): it needs runners this repository
+# does not have.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run every job, not only the ones a change touches
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check out and verify
+        type: string
+        required: true
+      full:
+        type: boolean
+        default: true
+
+concurrency:
+  group: cw-ci-${{ github.event.pull_request.number || inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changed apps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      desktop: ${{ steps.diff.outputs.desktop }}
+      tooling: ${{ steps.diff.outputs.tooling }}
+      files: ${{ steps.diff.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          FULL: ${{ github.event_name != 'pull_request' && inputs.full != false }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$FULL" = true ]; then
+            for app in backend desktop tooling; do echo "$app=true" >> "$GITHUB_OUTPUT"; done
+            echo "files=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only --diff-filter=ACMR "$BASE...$HEAD")
+          printf '%s\n' "$changed"
+          has() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
+          # Shared packages and lockfiles affect both apps.
+          shared='^(packages/|bun.lock$|package.json$|\.bun-version$)'
+          {
+            echo "backend=$(has "^apps/backend/|$shared")"
+            echo "desktop=$(has "^apps/desktop/|$shared")"
+            echo "tooling=$(has '^(cw/|scripts/|eslint-rules/|\.github/|CHANGELOG\.md$)')"
+            # Changed files for prettier, on one line; empty means "check everything".
+            echo "files=$(tr '\n' ' ' <<< "$changed" | sed 's/ *$//')"
+          } >> "$GITHUB_OUTPUT"
+
+  format:
+    name: Format (prettier)
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Check formatting
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+        run: |
+          if [ -z "$FILES" ]; then bun run format:check; exit; fi
+          # shellcheck disable=SC2086 # one word per changed path
+          bunx prettier --check --ignore-unknown $FILES
+
+  tooling:
+    name: Tooling (release tool, dev scripts)
+    needs: changes
+    if: needs.changes.outputs.tooling == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Release tool tests
+        run: bun test cw
+      - name: Dev script tests
+        run: bun run test
+      - name: Lint workflows
+        run: |
+          curl -fsSL -o actionlint.tgz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          ./actionlint -color .github/workflows/cw-*.yml
+        env:
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+
+  backend:
+    name: Backend (typecheck, lint, tests)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7.2-alpine@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Install dependencies
+        working-directory: apps/backend
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        working-directory: apps/backend
+        run: bun run typecheck
+      - name: Lint
+        working-directory: apps/backend
+        run: bun run lint
+      - name: Start MongoDB (replica set)
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8.0.32 --replSet rs0 --bind_ip_all
+          timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
+            try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
+            quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
+      - name: Tests
+        run: bash cw/ci/backend-tests.sh
+        env:
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          MONGODB_DB: nuphos_test
+      - name: API schema is up to date
+        working-directory: apps/backend
+        run: bun run check:api
+
+  desktop:
+    name: Desktop (typecheck, lint, tests, build)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Install dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        working-directory: apps/desktop
+        run: pnpm typecheck
+      - name: Lint
+        working-directory: apps/desktop
+        run: pnpm lint
+      - name: Tests
+        working-directory: apps/desktop
+        run: pnpm test
+      - name: Build renderer and main bundles
+        working-directory: apps/desktop
+        run: pnpm exec vite build
+
+  # The one check to require: green only when every job that had to run passed.
+  ok:
+    name: CW CI ok
+    if: always()
+    needs: [changes, format, tooling, backend, desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "::error::A required job ended $r"; exit 1;; esac
+          done

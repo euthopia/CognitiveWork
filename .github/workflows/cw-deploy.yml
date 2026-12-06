@@ -1,0 +1,131 @@
+name: CW Deploy
+
+# Deploys one released version (a cw-vX.Y.Z tag) to SIT, UAT or Prod, and records the
+# result as a GitHub Deployment, which is also the history promotions and rollbacks are
+# checked against:
+#   - SIT takes any release (the release workflow deploys every new one there itself);
+#   - UAT takes only a version that succeeded in SIT, Prod only one that succeeded in UAT;
+#   - a rollback redeploys a version that already succeeded in that same environment.
+# The policy lives here, not in GitHub environment approvals, because private repositories
+# on GitHub Free have none. Run it from main: the policy and deploy script always come from
+# main, and only the application comes from the tag.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [sit, uat, prod]
+        required: true
+      version:
+        description: Release tag to deploy, e.g. cw-v1.4.0
+        type: string
+        required: true
+      rollback:
+        description: Roll back to a version that already ran in this environment
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+# One deploy per environment at a time, and never cancel one halfway.
+concurrency:
+  group: cw-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      ROLLBACK: ${{ inputs.rollback == true }}
+      # Set the repository variable once hosting is chosen; until then deploys are dry runs.
+      CW_DEPLOY_TARGET: ${{ vars.CW_DEPLOY_TARGET }}
+    steps:
+      - name: Refuse runs from other branches
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run CW Deploy from main (this run is on $GITHUB_REF)."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: The version is a release on main
+        run: |
+          git rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" >/dev/null ||
+            { echo "::error::No release tag $VERSION"; exit 1; }
+          git merge-base --is-ancestor "$VERSION" origin/main ||
+            { echo "::error::$VERSION is not on main"; exit 1; }
+      - name: Read the deployment history
+        run: |
+          # Latest status of the last 100 deployments of each environment.
+          for env in sit uat prod; do
+            gh api "repos/$GITHUB_REPOSITORY/deployments?environment=$env&per_page=100" \
+              --jq '.[] | [.id, .ref, .environment] | @tsv'
+          done | while IFS=$'\t' read -r id ref env; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0].state // "unknown"')
+            jq -n --arg e "$env" --arg v "$ref" --arg s "$state" '{environment: $e, version: $v, state: $s}'
+          done | jq -s . > "$RUNNER_TEMP/history.json"
+          jq -r '.[] | "\(.environment)\t\(.version)\t\(.state)"' "$RUNNER_TEMP/history.json" | head -30
+      - name: Check the promotion policy
+        run: |
+          flags=()
+          [ "$ROLLBACK" = true ] && flags+=(--rollback)
+          bun cw/release/cli.ts check-promotion "$ENVIRONMENT" "$VERSION" "$RUNNER_TEMP/history.json" "${flags[@]}"
+      - name: Record the deployment
+        id: record
+        run: |
+          kind=$([ "$ROLLBACK" = true ] && echo rollback || echo deploy)
+          id=$(jq -n --arg ref "$VERSION" --arg env "$ENVIRONMENT" --arg desc "$kind by $GITHUB_ACTOR" \
+            '{ref: $ref, environment: $env, description: $desc, auto_merge: false,
+              required_contexts: [], production_environment: ($env == "prod")}' |
+            gh api "repos/$GITHUB_REPOSITORY/deployments" -X POST --input - --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -X POST \
+            -f state=in_progress -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version }}
+          path: release
+          persist-credentials: false
+      - name: Deploy
+        run: bash cw/deploy/deploy.sh "$ENVIRONMENT" "$VERSION" release
+        # Add the secrets your hosting needs here, one set per environment
+        # (e.g. SIT_DEPLOY_TOKEN, UAT_DEPLOY_TOKEN, PROD_DEPLOY_TOKEN), and read them in
+        # cw/deploy/deploy.sh.
+      - name: Record the result
+        if: always() && steps.record.outputs.id
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          RESULT: ${{ job.status }}
+        run: |
+          state=$([ "$RESULT" = success ] && echo success || echo failure)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -X POST -f state="$state" \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          {
+            echo "### $VERSION → $ENVIRONMENT: $state"
+            [ "$ROLLBACK" = true ] && echo "Rollback."
+            [ -z "${CW_DEPLOY_TARGET:-}" ] && echo "Dry run: no hosting is configured yet (repository variable CW_DEPLOY_TARGET)."
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash

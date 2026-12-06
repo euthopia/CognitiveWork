@@ -1,0 +1,150 @@
+name: CW Release
+
+# Two steps, so every release is reviewed before it exists:
+#   1. Run this workflow (Actions → CW Release → Run workflow). It works out the next
+#      version from the pull request titles merged since the last release, writes its
+#      CHANGELOG.md section and opens a "chore(release): cw-vX.Y.Z" pull request.
+#   2. Squash-merge that pull request. The push to main then runs the full CI on the merged
+#      commit, tags it cw-vX.Y.Z, publishes a GitHub Release with the same notes and deploys
+#      it to SIT. Promote to UAT and Prod with CW Deploy.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (auto follows Conventional Commits)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+concurrency:
+  group: cw-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Open the release pull request
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUMP: ${{ inputs.bump }}
+    steps:
+      - name: Refuse runs from other branches
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run CW Release from main."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Write the changelog section
+        id: prepare
+        run: |
+          version=$(bun cw/release/cli.ts prepare --bump "$BUMP")
+          bunx prettier --write CHANGELOG.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Open or update the pull request
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          branch="release/cw-v$VERSION"
+          title="chore(release): cw-v$VERSION"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push --force origin "$branch"
+          notes=$(bun cw/release/cli.ts notes "$VERSION")
+          body=$(printf '%s\n\n---\nSquash-merge this pull request to tag **cw-v%s**, publish its GitHub Release and deploy it to SIT. If other pull requests merge first, run CW Release again to refresh it.\n' "$notes" "$VERSION")
+          state=$(gh pr view "$branch" --json state --jq .state 2>/dev/null || true)
+          if [ "$state" = OPEN ]; then
+            gh pr edit "$branch" --title "$title" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body "$body"
+          fi
+          echo "Release pull request for cw-v$VERSION is open." >> "$GITHUB_STEP_SUMMARY"
+
+  detect:
+    name: Find the merged release
+    if: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): cw-v') }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          version=$(sed -nE '1s/^chore\(release\): cw-v([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' <<< "$MESSAGE")
+          [ -n "$version" ] || { echo "::error::No version in: $MESSAGE"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify the release commit
+    needs: detect
+    uses: ./.github/workflows/cw-ci.yml
+    with:
+      ref: ${{ github.sha }}
+      full: true
+
+  publish:
+    name: Tag and publish cw-v${{ needs.detect.outputs.version }}
+    needs: [detect, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Tag the release
+        run: |
+          tag="cw-v$VERSION"
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+            echo "::error::$tag already exists; tags are immutable. Release a new version instead."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$tag" -m "CognitiveWork $tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+      - name: Publish the GitHub Release
+        run: |
+          bun cw/release/cli.ts notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "cw-v$VERSION" --verify-tag --title "cw-v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest
+
+  deploy-sit:
+    name: Deploy to SIT
+    needs: [detect, publish]
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/cw-deploy.yml
+    with:
+      environment: sit
+      version: cw-v${{ needs.detect.outputs.version }}
