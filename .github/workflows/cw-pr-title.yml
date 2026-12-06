@@ -1,0 +1,40 @@
+name: CW PR title
+
+# Pull requests are squash-merged, so the title becomes the commit on main that decides the
+# next version and the changelog line. It must be a Conventional Commit.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: cw-pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Conventional Commit title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # The base branch's checker, so a pull request cannot loosen its own check.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ ! -f cw/release/title.ts ]; then
+            echo "The base branch has no checker yet; skipping."
+            exit 0
+          fi
+          bun cw/release/cli.ts check-title "$TITLE"

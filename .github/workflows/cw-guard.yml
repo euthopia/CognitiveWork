@@ -1,0 +1,36 @@
+name: CW Guard
+
+# Keeps only this repository's own workflows (cw-*.yml) enabled. Upstream's workflows come
+# in with every sync but assume nuphos's runners, secrets and release machinery; they are
+# turned off in the repository settings rather than edited, so syncs never conflict on them.
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/**']
+  schedule:
+    - cron: '43 1 * * 1' # Mondays, after the upstream sync
+  workflow_dispatch:
+
+concurrency:
+  group: cw-guard
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+
+jobs:
+  disable:
+    name: Disable upstream workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          gh workflow list -R "$GITHUB_REPOSITORY" --all --json id,state,path \
+            --jq '.[] | select(.state == "active") | select(.path | startswith(".github/workflows/")) | select(.path | startswith(".github/workflows/cw-") | not) | "\(.id) \(.path)"' |
+            while read -r id file; do
+              gh workflow disable "$id" -R "$GITHUB_REPOSITORY"
+              echo "Disabled $file" | tee -a "$GITHUB_STEP_SUMMARY"
+            done

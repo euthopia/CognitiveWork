@@ -1,0 +1,93 @@
+name: CW Upstream sync
+
+# Every Monday (or on demand) this brings nuphos/nuphos's main in as a pull request:
+# the branch `upstream-sync` is pointed at upstream's main and a pull request into main is
+# opened or refreshed. Review it like any other change, then merge it with
+# "Create a merge commit", never squash: the merge commit is what lets the next sync see
+# what was already brought in. If it conflicts, run cw/scripts/sync-upstream.sh locally.
+#
+# Needs the repository secret CW_SYNC_TOKEN: a fine-grained personal access token for this
+# repository with Contents, Pull requests and Workflows set to read and write. The built-in
+# GITHUB_TOKEN cannot push upstream's workflow changes, and pull requests it opens do not
+# start CI.
+
+on:
+  schedule:
+    - cron: '17 1 * * 1' # Mondays 01:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: cw-upstream-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM: https://github.com/nuphos/nuphos.git
+  BRANCH: upstream-sync
+
+jobs:
+  sync:
+    name: Open the upstream sync pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Require the sync token
+        env:
+          TOKEN: ${{ secrets.CW_SYNC_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the CW_SYNC_TOKEN secret (see the header of this workflow), or run cw/scripts/sync-upstream.sh locally."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.CW_SYNC_TOKEN }}
+      - name: Fetch upstream
+        run: |
+          git remote add upstream "$UPSTREAM"
+          git fetch --no-tags upstream main
+      - name: Open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ secrets.CW_SYNC_TOKEN }}
+        run: |
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "main already has everything from upstream." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A branch carrying a hand-made conflict resolution is never overwritten.
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git fetch origin "$BRANCH"
+            if ! git merge-base --is-ancestor "origin/$BRANCH" upstream/main; then
+              echo "::warning::$BRANCH holds commits that are not upstream's (a conflict resolution?); leaving it as is."
+              exit 0
+            fi
+          fi
+          git push --force origin "upstream/main:refs/heads/$BRANCH"
+
+          short=$(git rev-parse --short upstream/main)
+          count=$(git rev-list --count HEAD..upstream/main)
+          base=$(git merge-base HEAD upstream/main)
+          workflows=$(git diff --name-only --diff-filter=A "$base" upstream/main -- .github/workflows | grep -v '/cw-' || true)
+          title="feat(upstream): sync nuphos/nuphos to $short"
+          {
+            echo "Brings in $count commits from [nuphos/nuphos](https://github.com/nuphos/nuphos/compare/$(git rev-parse --short "$base")...$short)."
+            echo
+            echo "**Merge with \"Create a merge commit\". Do not squash.** Squashing drops upstream's history, so the next sync would conflict on everything again."
+            if [ -n "$workflows" ]; then
+              echo
+              echo "New upstream workflows (CW Guard disables them after merge):"
+              while read -r file; do echo "- \`$file\`"; done <<< "$workflows"
+            fi
+          } > "$RUNNER_TEMP/body.md"
+
+          state=$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null || true)
+          if [ "$state" = OPEN ]; then
+            gh pr edit "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          echo "$title ($count commits)" >> "$GITHUB_STEP_SUMMARY"
