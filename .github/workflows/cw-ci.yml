@@ -51,14 +51,17 @@ jobs:
       - id: diff
         env:
           FULL: ${{ github.event_name != 'pull_request' && inputs.full != false }}
+          # A dispatch with full=false (the release workflow does this for its pull request)
+          # checks what the branch changes since it left main.
           BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ "$FULL" = true ]; then
             for app in backend desktop tooling; do echo "$app=true" >> "$GITHUB_OUTPUT"; done
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          [ -n "$BASE" ] || BASE=$(git merge-base origin/main "$HEAD")
           changed=$(git diff --name-only --diff-filter=ACMR "$BASE...$HEAD")
           printf '%s\n' "$changed"
           has() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
