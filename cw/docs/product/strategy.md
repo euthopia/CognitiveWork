@@ -263,15 +263,16 @@ recoverable.
    - update feed, sign-in copy and email sender
    - default endpoint set to our backend
      Do it through build configuration in our files.
-2. **Choose hosting and go live:**
-   - Recommended: the upstream Helm chart on a managed Kubernetes cluster.
-   - Data services: MongoDB Atlas (a replica set, with backups), S3-compatible storage such as
-     Cloudflare R2, and managed Redis.
-   - Environments: one namespace each for SIT and UAT, a separate cluster or project for Prod.
-   - Wire it into `cw/deploy/deploy.sh`, so CW Deploy stops being a dry run.
+2. **Go live on the free stack** ([ADR 0005](../adr/0005-free-hosting-cloudflare-edge-free-vm.md),
+   [hosting.md](../hosting.md)):
+   - Cloudflare for DNS, TLS, Tunnel, Access, R2 and Pages; one Oracle Always Free ARM VM for
+     SIT and UAT, another for Prod; the unchanged stack under Docker Compose.
+   - Run `cw/deploy/setup-wizard.sh`, so CW Deploy stops being a dry run.
+   - Move Prod to paid redundant hosting (Hetzner, then managed Kubernetes) before Phase 2,
+     with the same images.
 3. **Observability and backups:**
    - OpenTelemetry export, dashboards and alerts against the service levels above
-   - nightly backups, with a restore drill every month
+   - nightly backups to R2 (`cw/deploy/backup.sh`), with a restore drill every month
 4. **Spikes**, each one week and each deciding a later phase:
    - **S1 Web adapter:** twenty high-traffic `window.api` channels working end to end in a
      browser, including auth and streaming. Decides Phase 2's approach.
@@ -408,9 +409,11 @@ adding Bots.
 
 ## 10. The next 30 days
 
-1. Pick the product name, domain, bundle IDs and icon. Then do the rebrand (Phase 0.1).
-2. Pick the hosting (recommended: managed Kubernetes plus Atlas, R2 and managed Redis), and
-   make CW Deploy real for SIT.
+1. Name, domain and IDs are decided ([ADR 0004](../adr/0004-rebrand-before-distribution.md)):
+   CognitiveWork, cognitivexr.app, `app.cognitivexr.*`. Next: the icon, and the build-time
+   rebrand of the clients.
+2. Hosting is decided ([ADR 0005](../adr/0005-free-hosting-cloudflare-edge-free-vm.md)): run
+   the setup wizard, and make CW Deploy real for SIT.
 3. Run spikes S1 to S5, one per week, and record each result.
 4. Write the Pack manifest v1 draft and install the first Bot through the public routes (S4).
 5. Line up ten design-partner teams, ideally ones you can sit with each week.
