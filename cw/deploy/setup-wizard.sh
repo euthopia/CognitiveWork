@@ -211,6 +211,7 @@ export GH_REPO
 
 api_host() { case "$1" in prod) echo "api.$DOMAIN" ;; *) echo "$1-api.$DOMAIN" ;; esac; }
 runtime_host() { case "$1" in prod) echo "runtime.$DOMAIN" ;; *) echo "$1-runtime.$DOMAIN" ;; esac; }
+files_host() { case "$1" in prod) echo "files.$DOMAIN" ;; *) echo "$1-files.$DOMAIN" ;; esac; }
 upper() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]'; }
 gen() { openssl rand -base64 32 | tr -d '\n'; }
 genhex() { openssl rand -hex "$1"; }
@@ -232,7 +233,7 @@ for tool in gh ssh ssh-keygen openssl cloudflared; do
 done
 
 n_envs=$(wc -w <<< "$ENVS" | tr -d ' ')
-TOTAL_STAGES=$((8 + 3 * n_envs))
+TOTAL_STAGES=$((10 + 2 * n_envs))
 
 banner "CognitiveWork hosting: $GROUP ($ENVS)"
 
@@ -320,11 +321,17 @@ step "Optional hardening: in Oracle → the VM's subnet → Security List, remov
 note "SSH then only works through Cloudflare; the VM needs no open inbound ports at all."
 pause
 
-stage "Cloudflare R2: the shared backup bucket"
+stage "Off-site backups: a Cloudflare R2 bucket"
+say "Everything else is self-managed on the VM; backups must live somewhere else. R2's free tier fits."
 open_url "https://dash.cloudflare.com/?to=/:account/r2/overview"
 step "R2 object storage → Create bucket: cognitivework-backups (Automatic location)."
 step "Open it → Settings → Object Lifecycle Rules → Add rule: delete objects 30 days after upload. Save."
-pause "Press Enter once the bucket and rule exist."
+step "R2 Overview → Account Details → API Tokens → Manage → Create Account API token."
+step "Name: cognitivework-backups-$GROUP. Permission: Object Read & Write, on the bucket cognitivework-backups only."
+ask BACKUP_S3_ACCESS_KEY_ID "Paste the Access Key ID:"
+ask_secret BACKUP_S3_SECRET_ACCESS_KEY "Paste the Secret Access Key (shown only once):"
+write_env BACKUP_S3_ACCESS_KEY_ID "$BACKUP_S3_ACCESS_KEY_ID"
+write_env BACKUP_S3_SECRET_ACCESS_KEY "$BACKUP_S3_SECRET_ACCESS_KEY"
 
 stage "Email sign-in codes (optional, Resend free tier)"
 say "Without this, sign-in codes come from nuphos-admin on the host (fine for SIT and UAT)."
@@ -342,6 +349,7 @@ for ENV in $ENVS; do
   E=$(upper "$ENV")
   API="https://$(api_host "$ENV")"
   RUNTIME_HOST=$(runtime_host "$ENV")
+  FILES_HOST=$(files_host "$ENV")
   ENV_FILE="$LOCAL/$ENV.env"
 
   stage "$E: Cloudflare Tunnel for the app"
@@ -352,34 +360,27 @@ for ENV in $ENVS; do
   write_env CLOUDFLARE_TUNNEL_TOKEN "$CLOUDFLARE_TUNNEL_TOKEN"
   step "Routes → Add route → Published application: $(api_host "$ENV") → Service URL http://backend:3000."
   step "Add route → Published application: $RUNTIME_HOST → Service URL http://runtime:8080."
+  step "Add route → Published application: $FILES_HOST → Service URL http://rustfs:9000."
   note "The tunnel shows Healthy only after the first deploy starts the stack."
-  pause "Press Enter once both routes are saved."
-
-  stage "$E: R2 buckets and an access key"
-  open_url "https://dash.cloudflare.com/?to=/:account/r2/overview"
-  step "Create bucket cognitivework-$ENV-files, then cognitivework-$ENV-skills."
-  step "R2 Overview → Account Details → API Tokens → Manage → Create Account API token."
-  step "Name: cognitivework-$ENV. Permission: Object Read & Write. Apply to specific buckets: the two above + cognitivework-backups."
-  ask R2_ACCESS_KEY_ID "Paste the Access Key ID:"
-  ask_secret R2_SECRET_ACCESS_KEY "Paste the Secret Access Key (shown only once):"
-  write_env R2_ACCESS_KEY_ID "$R2_ACCESS_KEY_ID"
-  write_env R2_SECRET_ACCESS_KEY "$R2_SECRET_ACCESS_KEY"
+  pause "Press Enter once all three routes are saved."
 
   stage "$E: secrets, upload and GitHub settings"
   # Generated once and kept on re-runs: rotating them would sign everyone out.
   for key in CW_JWT_SECRET CW_RUNTIME_TOKEN_ENCRYPTION_KEY; do
     value=$(_existing "$key" || true); write_env "$key" "${value:-$(gen)}"
   done
-  for key in CW_RUNTIME_AUTH_KEY CW_REDIS_PASSWORD JOURNAL_S3_SECRET_KEY; do
+  for key in CW_RUNTIME_AUTH_KEY CW_REDIS_PASSWORD CW_STORAGE_SECRET_KEY; do
     value=$(_existing "$key" || true); write_env "$key" "${value:-$(genhex 24)}"
   done
-  value=$(_existing JOURNAL_S3_ACCESS_KEY || true); write_env JOURNAL_S3_ACCESS_KEY "${value:-journal$(genhex 6)}"
+  value=$(_existing CW_STORAGE_ACCESS_KEY || true); write_env CW_STORAGE_ACCESS_KEY "${value:-storage$(genhex 6)}"
   write_env CW_ENVIRONMENT "$ENV"
   write_env CW_API_URL "$API"
-  write_env R2_ENDPOINT "https://$CF_ACCOUNT_ID.r2.cloudflarestorage.com"
-  write_env R2_FILES_BUCKET "cognitivework-$ENV-files"
-  write_env R2_SKILLS_BUCKET "cognitivework-$ENV-skills"
-  write_env R2_BACKUP_BUCKET cognitivework-backups
+  write_env FILES_S3_PUBLIC_ENDPOINT "https://$FILES_HOST"
+  write_env BACKUP_S3_ENDPOINT "https://$CF_ACCOUNT_ID.r2.cloudflarestorage.com"
+  write_env BACKUP_S3_REGION auto
+  write_env BACKUP_S3_BUCKET cognitivework-backups
+  write_env BACKUP_S3_ACCESS_KEY_ID "$BACKUP_S3_ACCESS_KEY_ID"
+  write_env BACKUP_S3_SECRET_ACCESS_KEY "$BACKUP_S3_SECRET_ACCESS_KEY"
   write_env RESEND_API_KEY "${RESEND_API_KEY:-}"
   write_env CW_EMAIL_FROM "CognitiveWork <no-reply@$DOMAIN>"
   chmod 600 "$ENV_FILE"

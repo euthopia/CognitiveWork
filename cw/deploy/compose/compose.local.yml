@@ -1,0 +1,21 @@
+# Overrides docker-compose.yml to run the whole self-managed stack on one computer, with no
+# Cloudflare account and no cloud host: services listen on 127.0.0.1 only, sign-in codes
+# appear in the backend log, and the runtime is reached on the internal network.
+# Use it through cw/deploy/local.sh, never on a server.
+
+services:
+  rustfs:
+    ports:
+      - 127.0.0.1:${CW_LOCAL_STORAGE_PORT:-9100}:9000
+
+  backend:
+    ports:
+      - 127.0.0.1:${CW_LOCAL_API_PORT:-3100}:3000
+
+  runtime:
+    ports:
+      - 127.0.0.1:${CW_LOCAL_RUNTIME_PORT:-18190}:8080
+
+  # No tunnel locally.
+  cloudflared:
+    profiles: [tunnel]

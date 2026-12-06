@@ -1,1 +1,2 @@
-cw/deploy/.local/
+# Local secrets: environment .env files, deploy keys, local test stack state.
+.local/
