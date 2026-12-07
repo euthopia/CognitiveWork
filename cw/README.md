@@ -10,7 +10,7 @@ so upstream syncs merge cleanly.
 | [`docs/adr/`](docs/adr)                                | Architecture decision records                                                       |
 | [`docs/releasing.md`](docs/releasing.md)               | Branches, CI, versions, releases, SIT/UAT/Prod, rollback, upstream sync             |
 | [`docs/hosting.md`](docs/hosting.md)                   | Self-managed, free hosting: local trial, servers, operations, restore               |
-| `brand/brand.json`                                     | Product name, domain, app IDs and endpoints (ADR 0004)                              |
+| `brand/brand.json`, `brand/apply.ts`                   | The brand (name, domain, app IDs, endpoints) and the build-time rebrand (ADR 0004)  |
 | `release/`                                             | Version, changelog, promotion-policy and PR-title tooling (`bun cw/release/cli.ts`) |
 | `deploy/local.sh`                                      | Run the whole self-managed stack on one computer                                    |
 | `deploy/setup-wizard.sh`                               | Guided setup of hosts, Cloudflare, backups and GitHub secrets                       |
