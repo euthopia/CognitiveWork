@@ -30,5 +30,18 @@
     "backend": "ghcr.io/euthopia/cognitivework-backend",
     "runtime": "ghcr.io/nuphos/runtime"
   },
-  "repository": "euthopia/CognitiveWork"
+  "repository": "euthopia/CognitiveWork",
+  "colors": {
+    "signalGreen": "#0B7A5A",
+    "ink": "#0E1A16",
+    "paper": "#F5F6F2",
+    "mint": "#5FD3A6"
+  },
+  "assets": {
+    "apps/desktop/build/icon.png": "cw/brand/assets/desktop/icon.png",
+    "apps/desktop/build/icon.icns": "cw/brand/assets/desktop/icon.icns",
+    "apps/desktop/public/nuphos-icon.png": "cw/brand/assets/desktop/icon-432.png",
+    "apps/desktop/public/nuphos-lockup-light.png": "cw/brand/assets/desktop/lockup-light.png",
+    "apps/desktop/public/nuphos-lockup-dark.png": "cw/brand/assets/desktop/lockup-dark.png"
+  }
 }

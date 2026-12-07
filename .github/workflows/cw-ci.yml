@@ -72,7 +72,7 @@ jobs:
             echo "backend=$(has "^apps/backend/|$shared")"
             echo "desktop=$(has "^apps/desktop/|$shared")"
             echo "tooling=$(has '^(cw/|scripts/|eslint-rules/|\.github/|CHANGELOG\.md$)')"
-            echo "brand=$(has "^apps/desktop/|^cw/brand/|$shared")"
+            echo "brand=$(has "^apps/(desktop|backend)/|^cw/brand/|$shared")"
             # Changed files for prettier, on one line; empty means "check everything".
             echo "files=$(tr '\n' ' ' <<< "$changed" | sed 's/ *$//')"
           } >> "$GITHUB_OUTPUT"
@@ -226,7 +226,7 @@ jobs:
   # Release builds carry the CognitiveWork brand (ADR 0004). Upstream's own tests run on the
   # unbranded source above; this proves the branded app still holds together.
   brand:
-    name: Desktop with the CognitiveWork brand
+    name: Desktop and backend with the CognitiveWork brand
     needs: changes
     if: needs.changes.outputs.brand == 'true'
     runs-on: ubuntu-24.04
@@ -250,6 +250,9 @@ jobs:
       - name: Install dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
+      - name: Install backend dependencies
+        working-directory: apps/backend
+        run: bun install --frozen-lockfile
       - name: Apply the brand (fails on anything left over)
         run: bun cw/brand/apply.ts .
       - name: Typecheck
@@ -264,6 +267,11 @@ jobs:
       - name: The window is titled CognitiveWork
         working-directory: apps/desktop
         run: grep -q '<title>CognitiveWork</title>' dist/index.html
+      - name: Backend typecheck
+        working-directory: apps/backend
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: bun run typecheck
 
   ok:
     name: CW CI ok

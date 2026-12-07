@@ -18,8 +18,27 @@ describe('rebrandSource', () => {
     )
   })
 
-  test('leaves identifiers, settings and untranslated literals alone', () => {
-    const code = "const url = process.env.NUPHOS_API_URL\nlog('Nuphos main started', nuphosClient)"
+  test('renames the product wherever it is wording: messages, templates, emails', () => {
+    expect(
+      rebrandSource("throw new Error('Signed out of Nuphos; stopping the local runtimes.')", brand),
+    ).toBe("throw new Error('Signed out of CognitiveWork; stopping the local runtimes.')")
+    expect(rebrandSource("subject: `You're invited to ${teamName} on Nuphos`", brand)).toBe(
+      "subject: `You're invited to ${teamName} on CognitiveWork`",
+    )
+    expect(rebrandSource('text: `Hi,\n\nNuphos keeps it going.`', brand)).toBe(
+      'text: `Hi,\n\nCognitiveWork keeps it going.`',
+    )
+  })
+
+  test('leaves identifiers, settings, headers and dotted names alone', () => {
+    const code = [
+      'const url = process.env.NUPHOS_API_URL',
+      'class NuphosApi {}',
+      "c.header('X-Nuphos-Social-Oidc-Name', name)",
+      '<style name="Theme.Nuphos" />',
+      "const ua = 'Nuphos-Desktop/1.0'",
+      'nuphosClient.send()',
+    ].join('\n')
     expect(rebrandSource(code, brand)).toBe(code)
   })
 
@@ -27,6 +46,13 @@ describe('rebrandSource', () => {
     expect(rebrandSource("t(\n  'Allow Nuphos to use the microphone',\n)", brand)).toBe(
       "t(\n  'Allow CognitiveWork to use the microphone',\n)",
     )
+  })
+
+  test('renames a string that is exactly the product name, such as an image alt', () => {
+    expect(rebrandSource('<img src="/nuphos-lockup-light.png" alt="Nuphos" />', brand)).toBe(
+      '<img src="/nuphos-lockup-light.png" alt="CognitiveWork" />',
+    )
+    expect(rebrandSource("app.setName('Nuphos')", brand)).toBe("app.setName('CognitiveWork')")
   })
 
   test('handles double quotes and escaped quotes', () => {
@@ -104,7 +130,8 @@ describe('brandLeaks', () => {
   test('lists what users would still see of the upstream brand, and nothing after rebranding', () => {
     const code =
       "t('Ask Nuphos')\nconst docs = 'https://nuphos.ai/docs'\nconst env = 'NUPHOS_API_URL'"
-    expect(brandLeaks(code)).toEqual(["t('Ask Nuphos'", 'https://nuphos.ai'])
+    // Each leak is reported as the line it sits on, and each nuphos.ai address as itself.
+    expect(brandLeaks(code)).toEqual(["t('Ask Nuphos')", 'https://nuphos.ai'])
     expect(brandLeaks(rebrandSource(code, brand))).toEqual([])
   })
 })

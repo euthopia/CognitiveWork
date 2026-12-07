@@ -44,25 +44,41 @@ A check fails the build if the packaged app still shows "Nuphos" outside attribu
 ### Implemented: `cw/brand/apply.ts`
 
 `bun cw/brand/apply.ts <source root>` rewrites a CI checkout or a throwaway copy, never your
-working tree. It renames the product inside every `t('…')` string (including calls split
-across lines) and in the eight translation catalogs. Keys and values change together, and
-keys are re-sorted, so every translation still matches. It points `nuphos.ai` addresses at
-`cognitivexr.app` (the API at `api.cognitivexr.app`), sets the window title, and sets the app's
-identity in its package config. It ends with a leak check. Upstream code identifiers and
-`nuphos://` deep links are untouched: the backend and the upstream runtime still send
-`nuphos://` links, so the app registers both `cognitivework://` and `nuphos://`.
+working tree. It does four things, then ends with a leak check:
 
-CW CI's **Desktop with the CognitiveWork brand** job applies it, then typechecks, runs the
-translation tests and builds. Upstream's unit tests run on the unbranded source, because about
-40 of them assert upstream wording and addresses.
+- **Wording, in every app:** "Nuphos" becomes CognitiveWork across the desktop, backend
+  (including emails, built-in Skills and `nuphos-admin`), iOS and Android sources and catalogs.
+  In the desktop's translation catalogs, keys and values change together and keys are
+  re-sorted, so every translation still matches.
+- **Addresses:** `nuphos.ai` points at `cognitivexr.app`, with the API at `api.cognitivexr.app`.
+- **Desktop identity:** the window title and the app's identity in its package config.
+- **Images:** the five upstream icon and logo files are replaced from `cw/brand/assets/`.
 
-Still to do before the first distributed build:
+On a full checkout that is 7,329 places before and 0 after.
 
-- **Icons:** the app still ships upstream's logo. Add CognitiveWork icons under
-  `cw/brand/assets/` and copy them in at build time.
+What stays: names other code matches exactly. That means code identifiers (`NuphosApi`),
+settings (`NUPHOS_*`), headers (`X-Nuphos-…`), dotted names (`Theme.Nuphos`) and `nuphos://`
+links. The backend and the upstream runtime still send `nuphos://`, so the desktop app
+registers both `cognitivework://` and `nuphos://`. `LICENSE` and `NOTICE` keep the attribution
+Apache-2.0 requires.
+
+Where it runs:
+
+- **CW CI, "Desktop and backend with the CognitiveWork brand":** applies it, then typechecks
+  both apps, runs the translation tests and builds the desktop.
+- **CW Release:** applies it before building the backend image.
+
+Upstream's unit tests run on the unbranded source, because many assert upstream wording.
+
+Still to do:
+
+- **Mobile builds:** the iOS and Android sources are rebranded too, but there is no mobile
+  build pipeline yet to set their bundle IDs and icons and to prove they compile.
 - **Features that only exist on Nuphos Cloud:** the app treats its default endpoint as
   "Cloud" and offers features we do not run, such as renting computers and Google sign-in
   through the web page. Hide them until CognitiveWork Cloud offers them.
+- **The tagline:** "The open source Grok Bot alternative" is upstream's positioning. It needs
+  CognitiveWork copy, with translations.
 
 ## Consequences
 
