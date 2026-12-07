@@ -41,6 +41,29 @@ instead apply the brand to a throwaway copy of the source:
 
 A check fails the build if the packaged app still shows "Nuphos" outside attribution.
 
+### Implemented: `cw/brand/apply.ts`
+
+`bun cw/brand/apply.ts <source root>` rewrites a CI checkout or a throwaway copy, never your
+working tree. It renames the product inside every `t('…')` string (including calls split
+across lines) and in the eight translation catalogs. Keys and values change together, and
+keys are re-sorted, so every translation still matches. It points `nuphos.ai` addresses at
+`cognitivexr.app` (the API at `api.cognitivexr.app`), sets the window title, and sets the app's
+identity in its package config. It ends with a leak check. Upstream code identifiers and
+`nuphos://` deep links are untouched: the backend and the upstream runtime still send
+`nuphos://` links, so the app registers both `cognitivework://` and `nuphos://`.
+
+CW CI's **Desktop with the CognitiveWork brand** job applies it, then typechecks, runs the
+translation tests and builds. Upstream's unit tests run on the unbranded source, because about
+40 of them assert upstream wording and addresses.
+
+Still to do before the first distributed build:
+
+- **Icons:** the app still ships upstream's logo. Add CognitiveWork icons under
+  `cw/brand/assets/` and copy them in at build time.
+- **Features that only exist on Nuphos Cloud:** the app treats its default endpoint as
+  "Cloud" and offers features we do not run, such as renting computers and Google sign-in
+  through the web page. Hide them until CognitiveWork Cloud offers them.
+
 ## Consequences
 
 - Bundle IDs and update feeds cannot change after people install them; the values above are

@@ -18,11 +18,17 @@
       "api": "https://uat-api.cognitivexr.app",
       "runtime": "https://uat-runtime.cognitivexr.app"
     },
-    "prod": { "api": "https://api.cognitivexr.app", "runtime": "https://runtime.cognitivexr.app" }
+    "prod": {
+      "api": "https://api.cognitivexr.app",
+      "runtime": "https://runtime.cognitivexr.app"
+    }
   },
-  "email": { "from": "CognitiveWork <no-reply@cognitivexr.app>" },
+  "email": {
+    "from": "CognitiveWork <no-reply@cognitivexr.app>"
+  },
   "images": {
     "backend": "ghcr.io/euthopia/cognitivework-backend",
     "runtime": "ghcr.io/nuphos/runtime"
-  }
+  },
+  "repository": "euthopia/CognitiveWork"
 }

@@ -41,6 +41,7 @@ jobs:
       backend: ${{ steps.diff.outputs.backend }}
       desktop: ${{ steps.diff.outputs.desktop }}
       tooling: ${{ steps.diff.outputs.tooling }}
+      brand: ${{ steps.diff.outputs.brand }}
       files: ${{ steps.diff.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +58,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ "$FULL" = true ]; then
-            for app in backend desktop tooling; do echo "$app=true" >> "$GITHUB_OUTPUT"; done
+            for app in backend desktop tooling brand; do echo "$app=true" >> "$GITHUB_OUTPUT"; done
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -71,6 +72,7 @@ jobs:
             echo "backend=$(has "^apps/backend/|$shared")"
             echo "desktop=$(has "^apps/desktop/|$shared")"
             echo "tooling=$(has '^(cw/|scripts/|eslint-rules/|\.github/|CHANGELOG\.md$)')"
+            echo "brand=$(has "^apps/desktop/|^cw/brand/|$shared")"
             # Changed files for prettier, on one line; empty means "check everything".
             echo "files=$(tr '\n' ' ' <<< "$changed" | sed 's/ *$//')"
           } >> "$GITHUB_OUTPUT"
@@ -221,10 +223,52 @@ jobs:
         run: pnpm exec vite build
 
   # The one check to require: green only when every job that had to run passed.
+  # Release builds carry the CognitiveWork brand (ADR 0004). Upstream's own tests run on the
+  # unbranded source above; this proves the branded app still holds together.
+  brand:
+    name: Desktop with the CognitiveWork brand
+    needs: changes
+    if: needs.changes.outputs.brand == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Install dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+      - name: Apply the brand (fails on anything left over)
+        run: bun cw/brand/apply.ts .
+      - name: Typecheck
+        working-directory: apps/desktop
+        run: pnpm typecheck
+      - name: Translations still match the renamed strings
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test src/i18n/*.test.ts
+      - name: Build renderer and main bundles
+        working-directory: apps/desktop
+        run: pnpm exec vite build
+      - name: The window is titled CognitiveWork
+        working-directory: apps/desktop
+        run: grep -q '<title>CognitiveWork</title>' dist/index.html
+
   ok:
     name: CW CI ok
     if: always()
-    needs: [changes, format, tooling, backend, desktop]
+    needs: [changes, format, tooling, backend, desktop, brand]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
