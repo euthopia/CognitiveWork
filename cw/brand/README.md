@@ -53,6 +53,8 @@ On a single-colour job, use the mark in Signal Green, Ink, black or white. Never
   - add effects (shadows, glows, gradients)
   - set the wordmark in another typeface
   - put the green mark on a busy photo; use white on a dark overlay instead
+- **Tagline:** "Open source AI coworkers for the whole team". The translations are in
+  `brand.json` under `copy`.
 - **Wording:** the product is **CognitiveWork**: one word, capital C and W. The domain is
   `cognitivexr.app`. When describing where it comes from, say "based on Nuphos". Never imply
   endorsement by Zeabur.
@@ -62,6 +64,8 @@ On a single-colour job, use the mark in Signal Green, Ink, black or white. Never
 `bun cw/brand/apply.ts <source root>` runs in CI and in the release workflow, never on your
 working tree. It does three things, then fails the build if any upstream brand is left:
 
+- replaces upstream positioning with the `copy` overrides in `brand.json`, such as the
+  tagline and its translations
 - renames "Nuphos" as wording to CognitiveWork across the desktop, backend, iOS and Android
   sources and catalogs
 - points `nuphos.ai` addresses at `cognitivexr.app`

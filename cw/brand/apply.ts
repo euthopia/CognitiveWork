@@ -26,6 +26,7 @@ import {
   rebrandDesktopPackage,
   rebrandSource,
   type Brand,
+  type CopyOverride,
 } from './rebrand.ts'
 
 const here = import.meta.dirname
@@ -39,6 +40,7 @@ type BrandFile = {
   environments: { prod: { api: string } }
   /** Upstream file (relative to the source root) → its CognitiveWork replacement (relative to this repo). */
   assets: Record<string, string>
+  copy: CopyOverride[]
 }
 
 function loadBrandFile(): BrandFile {
@@ -54,6 +56,7 @@ export function loadBrand(): Brand {
     desktopId: file.ids.desktop,
     scheme: file.ids.scheme,
     repository: file.repository,
+    copy: file.copy,
   }
 }
 
@@ -122,7 +125,8 @@ function apply(root: string, brand: Brand): void {
   for (const name of readdirSync(locales).filter((n) => n.endsWith('.json'))) {
     edit(join(locales, name), (text) => {
       const catalog = JSON.parse(text) as Record<string, string>
-      return `${JSON.stringify(rebrandCatalog(catalog, brand), null, 2)}\n`
+      const locale = name.replace(/\.json$/, '')
+      return `${JSON.stringify(rebrandCatalog(catalog, brand, locale), null, 2)}\n`
     })
   }
   edit(join(desktop, 'index.html'), (text) =>
@@ -144,8 +148,10 @@ function apply(root: string, brand: Brand): void {
 
 function check(root: string): number {
   let count = 0
+  const positioning = loadBrandFile().copy.map((c) => c.from)
   for (const { path } of wordingFiles(root)) {
-    const leaks = brandLeaks(readFileSync(path, 'utf8'))
+    const text = readFileSync(path, 'utf8')
+    const leaks = [...brandLeaks(text), ...positioning.filter((from) => text.includes(from))]
     for (const leak of leaks) console.error(`${relative(root, path)}: ${leak}`)
     count += leaks.length
   }

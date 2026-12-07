@@ -1,6 +1,6 @@
 {
   "name": "CognitiveWork",
-  "tagline": "AI coworkers for the whole team",
+  "tagline": "Open source AI coworkers for the whole team",
   "domain": "cognitivexr.app",
   "attribution": "Based on Nuphos (Apache-2.0)",
   "ids": {
@@ -43,5 +43,29 @@
     "apps/desktop/public/nuphos-icon.png": "cw/brand/assets/desktop/icon-432.png",
     "apps/desktop/public/nuphos-lockup-light.png": "cw/brand/assets/desktop/lockup-light.png",
     "apps/desktop/public/nuphos-lockup-dark.png": "cw/brand/assets/desktop/lockup-dark.png"
-  }
+  },
+  "copy": [
+    {
+      "from": "The open source Grok Bot alternative",
+      "to": "Open source AI coworkers for the whole team",
+      "translations": {
+        "es": "Compañeros de trabajo con IA de código abierto para todo el equipo",
+        "fr": "Des collègues IA open source pour toute l’équipe",
+        "id": "Rekan kerja AI open source untuk seluruh tim",
+        "ja": "チーム全員のためのオープンソース AI 同僚",
+        "ko": "팀 전체를 위한 오픈 소스 AI 동료",
+        "th": "เพื่อนร่วมงาน AI โอเพนซอร์สสำหรับทั้งทีม",
+        "zh-CN": "为整个团队打造的开源 AI 同事",
+        "zh-TW": "為整個團隊打造的開源 AI 同事"
+      }
+    },
+    {
+      "from": "Nuphos is the open source Grok Bot alternative for teams (it is not affiliated with xAI).",
+      "to": "CognitiveWork gives teams open source AI coworkers: Bots that do real work in the team's own tools, together, and ask before they act."
+    },
+    {
+      "from": "Nuphos is the open source Grok Bot alternative for your team, right here in Slack.",
+      "to": "CognitiveWork brings open source AI coworkers to your whole team, right here in Slack."
+    }
+  ]
 }

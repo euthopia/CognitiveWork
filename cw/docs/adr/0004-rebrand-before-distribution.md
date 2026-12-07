@@ -77,8 +77,10 @@ Still to do:
 - **Features that only exist on Nuphos Cloud:** the app treats its default endpoint as
   "Cloud" and offers features we do not run, such as renting computers and Google sign-in
   through the web page. Hide them until CognitiveWork Cloud offers them.
-- **The tagline:** "The open source Grok Bot alternative" is upstream's positioning. It needs
-  CognitiveWork copy, with translations.
+- **Done: the tagline.** Upstream's positioning ("The open source Grok Bot alternative" and the
+  matching sentences in the agent's system prompt, the Slack home tab and the Lark setup) is
+  replaced by the `copy` overrides in `brand.json`: **"Open source AI coworkers for the whole
+  team"**, with translations for all eight desktop locales.
 
 ## Consequences
 
