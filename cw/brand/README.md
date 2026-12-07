@@ -5,7 +5,7 @@ brand to the product are in [ADR 0004](../docs/adr/0004-rebrand-before-distribut
 
 ## The mark: "Done"
 
-A **C**, for Cognitive, whose stroke finishes as a **check mark**: thinking that ends in work that's
+A **C**, for Cognitive, whose stroke finishes as a **check mark** (the slogan says the same: _From thought to done_): thinking that ends in work that's
 done and approved. That's the promise of the product. Bots finish real work, and they ask before
 they act.
 
@@ -53,8 +53,9 @@ On a single-colour job, use the mark in Signal Green, Ink, black or white. Never
   - add effects (shadows, glows, gradients)
   - set the wordmark in another typeface
   - put the green mark on a busy photo; use white on a dark overlay instead
-- **Tagline:** "Open source AI coworkers for the whole team". The translations are in
-  `brand.json` under `copy`.
+- **Slogan:** **From thought to done.** It's the mark's own story: the team thinks it, the Bots
+  get it done, and people approve it. The descriptor, where a sentence needs one, is "AI coworkers
+  for the whole team". Translations are in `brand.json` under `copy`.
 - **Wording:** the product is **CognitiveWork**: one word, capital C and W. The domain is
   `cognitivexr.app`. When describing where it comes from, say "based on Nuphos". Never imply
   endorsement by Zeabur.

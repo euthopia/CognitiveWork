@@ -272,6 +272,10 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: bun run typecheck
+      # Upstream's own invariants must still hold once our prompt and Skills are in.
+      - name: Skills and system prompt still pass upstream's checks
+        working-directory: apps/backend
+        run: bun test src/lib/agent/builtin-skills/skill-descriptions.test.ts src/lib/agent/system-prompt.test.ts src/lib/agent/system-prompt-reload.test.ts
 
   ok:
     name: CW CI ok

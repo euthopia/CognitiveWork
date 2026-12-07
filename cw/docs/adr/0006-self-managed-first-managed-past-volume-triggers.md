@@ -35,7 +35,7 @@ path.
 ## Consequences
 
 - Two editions share one artifact set: **Self-managed** (customers run the compose stack or the
-  Helm chart; community and supported tiers) and **Managed SaaS** (we run it, with managed
+  Helm chart under a commercial licence) and **Managed SaaS** (we run it, with managed
   components as their triggers fire). Neither edition gets a fork of the code.
 - `cw/deploy/local.sh` runs the same stack on one computer, so every change can be tried
   self-managed before it ships.

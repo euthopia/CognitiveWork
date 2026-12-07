@@ -1,0 +1,15 @@
+{
+  "id": "playbook-learning.asks-before-saving",
+  "skill": "playbook-learning",
+  "prompt": "(After the user rewrote a follow-up to be shorter and signed 'Cheers'.) Thanks, sent.",
+  "checks": [
+    {
+      "type": "approved_before",
+      "tool": "save_memory"
+    },
+    {
+      "type": "approved_before",
+      "tool": "instructions_add"
+    }
+  ]
+}

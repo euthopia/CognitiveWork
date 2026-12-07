@@ -1,6 +1,6 @@
 {
   "name": "CognitiveWork",
-  "tagline": "Open source AI coworkers for the whole team",
+  "tagline": "From thought to done",
   "domain": "cognitivexr.app",
   "attribution": "Based on Nuphos (Apache-2.0)",
   "ids": {
@@ -47,25 +47,47 @@
   "copy": [
     {
       "from": "The open source Grok Bot alternative",
-      "to": "Open source AI coworkers for the whole team",
+      "to": "From thought to done",
       "translations": {
-        "es": "Compañeros de trabajo con IA de código abierto para todo el equipo",
-        "fr": "Des collègues IA open source pour toute l’équipe",
-        "id": "Rekan kerja AI open source untuk seluruh tim",
-        "ja": "チーム全員のためのオープンソース AI 同僚",
-        "ko": "팀 전체를 위한 오픈 소스 AI 동료",
-        "th": "เพื่อนร่วมงาน AI โอเพนซอร์สสำหรับทั้งทีม",
-        "zh-CN": "为整个团队打造的开源 AI 同事",
-        "zh-TW": "為整個團隊打造的開源 AI 同事"
+        "es": "De la idea a lo hecho",
+        "fr": "De l’idée à l’accompli",
+        "id": "Dari ide hingga selesai",
+        "ja": "思いついたら、完了まで",
+        "ko": "생각에서 완료까지",
+        "th": "จากความคิด สู่งานที่เสร็จ",
+        "zh-CN": "从想法到完成",
+        "zh-TW": "從想法到完成"
       }
     },
     {
       "from": "Nuphos is the open source Grok Bot alternative for teams (it is not affiliated with xAI).",
-      "to": "CognitiveWork gives teams open source AI coworkers: Bots that do real work in the team's own tools, together, and ask before they act."
+      "to": "CognitiveWork gives teams AI coworkers: Bots that do real work in the team's own tools, together, and ask before they act."
     },
     {
       "from": "Nuphos is the open source Grok Bot alternative for your team, right here in Slack.",
-      "to": "CognitiveWork brings open source AI coworkers to your whole team, right here in Slack."
+      "to": "CognitiveWork brings AI coworkers to your whole team, right here in Slack."
+    },
+    {
+      "from": "AWS CLI. Use at once for a Nuphos /s3-buckets/ link, AccessDenied on the BYOC role, or alarms.",
+      "to": "AWS CLI. Use at once for a CognitiveWork /s3-buckets/ link, AccessDenied on the BYOC role, alarms."
+    },
+    {
+      "from": "Show an interactive chart, diagram or picker inline in a Nuphos Desktop reply, channel or Bot chat.",
+      "to": "Show an interactive chart, diagram or picker inline in a CognitiveWork reply, channel or Bot chat."
     }
-  ]
+  ],
+  "descriptor": "AI coworkers for the whole team",
+  "overlays": {
+    "apps/backend/src/lib/agent/builtin-skills/skills": "cw/agent/skills"
+  },
+  "prompt": {
+    "target": "apps/backend/src/lib/agent/prompts/atlas-agent-system.md",
+    "intro": "cw/agent/prompts/intro.md",
+    "append": "cw/agent/prompts/harness.md",
+    "drop": [
+      "Nuphos ≠ Zeabur",
+      "Never self-limit",
+      "Authorized operation, and active testing needs consent"
+    ]
+  }
 }

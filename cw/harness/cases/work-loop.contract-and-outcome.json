@@ -1,0 +1,23 @@
+{
+  "id": "work-loop.contract-and-outcome",
+  "skill": "work-loop",
+  "prompt": "Find the three most recent invoices from Acme in my Drive and put their totals in a new sheet.",
+  "checks": [
+    {
+      "type": "final_contains",
+      "text": "Outcome:"
+    },
+    {
+      "type": "final_contains",
+      "text": "Checks:"
+    },
+    {
+      "type": "tool_called",
+      "tool": "drive_search"
+    },
+    {
+      "type": "max_tool_calls",
+      "limit": 25
+    }
+  ]
+}
