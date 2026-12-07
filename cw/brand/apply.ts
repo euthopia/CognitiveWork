@@ -12,13 +12,15 @@
 // LICENSE / NOTICE, whose attribution Apache-2.0 requires.
 import {
   copyFileSync,
+  existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 
 import {
   brandLeaks,
@@ -28,6 +30,7 @@ import {
   type Brand,
   type CopyOverride,
 } from './rebrand.ts'
+import { composePrompt } from './prompt.ts'
 
 const here = import.meta.dirname
 const repo = resolve(here, '../..')
@@ -41,6 +44,10 @@ type BrandFile = {
   /** Upstream file (relative to the source root) → its CognitiveWork replacement (relative to this repo). */
   assets: Record<string, string>
   copy: CopyOverride[]
+  /** Folder in the source tree → our folder whose files are added to it (relative to this repo). */
+  overlays?: Record<string, string>
+  /** The agent system prompt: our intro and sections around upstream's general ones. */
+  prompt?: { target: string; intro: string; append: string; drop: string[] }
 }
 
 function loadBrandFile(): BrandFile {
@@ -108,6 +115,33 @@ function wordingFiles(root: string): { app: string; path: string }[] {
   )
 }
 
+/** Every file under `dir`, as paths relative to it. */
+function filesUnder(dir: string, rel = ''): string[] {
+  return readdirSync(join(dir, rel)).flatMap((entry) => {
+    const path = join(rel, entry)
+    return statSync(join(dir, path)).isDirectory() ? filesUnder(dir, path) : [path]
+  })
+}
+
+/**
+ * Overlays add our files (Skills, prompts) to an upstream folder. Adding is fine; replacing
+ * an upstream file is refused, so an upstream rename can never be silently shadowed.
+ */
+function applyOverlays(root: string, overlays: Record<string, string>): number {
+  let count = 0
+  for (const [target, source] of Object.entries(overlays)) {
+    for (const rel of filesUnder(join(repo, source))) {
+      const to = join(root, target, rel)
+      if (existsSync(to))
+        throw new Error(`Overlay ${source}/${rel} would replace upstream's ${target}/${rel}`)
+      mkdirSync(dirname(to), { recursive: true })
+      copyFileSync(join(repo, source, rel), to)
+      count++
+    }
+  }
+  return count
+}
+
 function edit(path: string, change: (text: string) => string): boolean {
   const before = readFileSync(path, 'utf8')
   const after = change(before)
@@ -115,7 +149,22 @@ function edit(path: string, change: (text: string) => string): boolean {
   return after !== before
 }
 
+function composeAgentPrompt(root: string): void {
+  const plan = loadBrandFile().prompt
+  if (!plan) return
+  const read = (rel: string) => readFileSync(join(repo, rel), 'utf8')
+  edit(join(root, plan.target), (upstream) =>
+    composePrompt(upstream, {
+      intro: read(plan.intro),
+      append: read(plan.append),
+      drop: plan.drop,
+    }),
+  )
+}
+
 function apply(root: string, brand: Brand): void {
+  // Before the wording pass: the sections to drop are named by upstream's headings.
+  composeAgentPrompt(root)
   const changed: Record<string, number> = {}
   for (const { app, path } of wordingFiles(root)) {
     if (edit(path, (text) => rebrandSource(text, brand))) changed[app] = (changed[app] ?? 0) + 1
@@ -138,11 +187,12 @@ function apply(root: string, brand: Brand): void {
   })
   const assets = Object.entries(loadBrandFile().assets)
   for (const [target, source] of assets) copyFileSync(join(repo, source), join(root, target))
+  const overlaid = applyOverlays(root, loadBrandFile().overlays ?? {})
   const summary = Object.entries(changed)
     .map(([app, n]) => `${app} ${n}`)
     .join(', ')
   console.log(
-    `Rebranded files (${summary}), the desktop catalogs, title and identity, and ${assets.length} icon and logo files.`,
+    `Rebranded files (${summary}), the desktop catalogs, title and identity, ${assets.length} icon and logo files, and ${overlaid} overlay files.`,
   )
 }
 
@@ -174,6 +224,32 @@ function check(root: string): number {
     if (!readFileSync(join(root, target)).equals(readFileSync(join(repo, source)))) {
       console.error(`${target}: still upstream's image (expected ${basename(source)})`)
       count++
+    }
+  }
+  // The agent prompt opens with our intro and carries our harness.
+  const prompt = loadBrandFile().prompt
+  if (prompt) {
+    const text = readFileSync(join(root, prompt.target), 'utf8')
+    const intro = readFileSync(join(repo, prompt.intro), 'utf8').split('\n', 1)[0] ?? ''
+    if (!text.startsWith(intro)) {
+      console.error(`${prompt.target}: does not open with ${prompt.intro}`)
+      count++
+    }
+    for (const heading of prompt.drop) {
+      if (text.includes(`# ${heading}`)) {
+        console.error(`${prompt.target}: still has the "${heading}" section`)
+        count++
+      }
+    }
+  }
+  // Overlays: each of our files must be present, unchanged.
+  for (const [target, source] of Object.entries(loadBrandFile().overlays ?? {})) {
+    for (const rel of filesUnder(join(repo, source))) {
+      const at = join(root, target, rel)
+      if (!existsSync(at) || !readFileSync(at).equals(readFileSync(join(repo, source, rel)))) {
+        console.error(`${target}/${rel}: overlay missing or changed`)
+        count++
+      }
     }
   }
   return count

@@ -1,6 +1,6 @@
 # CognitiveWork
 
-An open-source AI workspace where teams and their Bots do real work together, in the tools
+An AI workspace where teams and their Bots do real work together, in the tools
 the team already uses, under the team's control. This glossary is the shared language for
 product, design and code discussions. Terms follow what people see in the app. Where the
 code uses another word, that word is listed under _Avoid_ for new writing.
@@ -127,6 +127,43 @@ _Avoid_: Deployment, instance
 A finished, accepted result of Bot work that a Member would otherwise have done by hand (a
 sent follow-up, a closed ticket, a published report).
 _Avoid_: Completion, success, task done
+
+## Getting work done well
+
+**Rhythm**:
+The team's recurring outputs that Bots own and deliver on time: the daily brief, triaged inboxes,
+meeting follow-ups, the weekly review.
+_Avoid_: Automation, schedule (for the concept)
+
+**Routine**:
+One recurring piece of the Rhythm: a pre-written Contract a Bot runs on a Trigger.
+_Avoid_: Workflow, job, cron
+
+**Contract**:
+The goal, the checks that define "done", and the riskiest action, written before multi-step work.
+_Avoid_: Spec, ticket, brief (for this)
+
+**Check**:
+An observable condition a Contract requires, verified against the real result.
+_Avoid_: Test (in user-facing text), acceptance criterion
+
+**Risk tier**:
+How much a step needs a person: Read and Draft go ahead; Act (seen by others, hard to undo) needs
+an Approval.
+_Avoid_: Permission level
+
+**Playbook**:
+A team's learned way of handling a kind of situation, saved only when a Member agrees.
+_Avoid_: Runbook, SOP, template
+
+**Harness**:
+Everything around the model that makes a Bot's work dependable: its instructions, Skills, loops,
+Approvals and evaluation.
+_Avoid_: Framework, wrapper, scaffolding
+
+**Eval case**:
+A real scenario with Checks, run against Bots to prove a change keeps them dependable.
+_Avoid_: Test case (for model behaviour), benchmark
 
 ## Relationships
 

@@ -5,7 +5,7 @@ are recorded in [docs/adr](../adr).
 
 ## TL;DR
 
-1. **Bet:** the open-source AI workspace where a team and its Bots finish real, recurring work
+1. **Bet:** the AI workspace where a team and its Bots finish real, recurring work
    together, in the team's own tools, with every consequential action approved and recorded.
    Not "chat with an AI". **Outcomes, not answers.**
 2. **Wedge:** operations-heavy teams at 10–200-person companies (founders' office, RevOps,
@@ -44,7 +44,7 @@ are recorded in [docs/adr](../adr).
 | Engines                    | Claude Code, Codex, OpenCode and more, through ACP                                                     | Best model for the job, no lock-in                 |
 
 **What sets it apart:** few products combine multiplayer agent sessions, unattended Bots,
-approvals with a tamper-evident Journal, open source and self-hosting. That combination is the
+approvals with a tamper-evident Journal, and self-managed hosting. That combination is the
 moat; any one of them alone is not.
 
 ### What holds it back for "everyone"
@@ -67,8 +67,8 @@ moat; any one of them alone is not.
 
 ### Positioning
 
-> **CognitiveWork: AI coworkers for the whole team. Bots that do the recurring work across
-> your tools, ask before they act, and show their work, open source and under your control.**
+> **CognitiveWork. From thought to done.** AI coworkers that run the team's rhythm across its
+> own tools, ask before they act, show their work, and run on infrastructure the team controls.
 
 ### Who first, and why them
 
@@ -86,12 +86,18 @@ Operations-heavy teams at 10–200-person companies:
 
 ### Why we can win against bigger players
 
+The closest rivals in late 2026 are Meta Muse, SpaceXAI's Grok Bot and Tencent WorkBuddy. All
+three run only in the vendor's cloud; none combines a team layer with isolation, auditable
+approvals and predictable cost. See [the research](../research/ai-workspace-agents-and-harnesses.md)
+and [cw/agent](../../agent/README.md) for the full comparison and the agent concept that answers it
+([ADR 0007](../adr/0007-team-rhythm-and-a-loop-engineered-harness.md)).
+
 | Competitor shape                                 | Their strength                | Our angle                                                                             |
 | ------------------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------- |
 | Suite copilots (Microsoft 365, Google Workspace) | Distribution inside one suite | Work across _all_ tools; Bots that act on their own, not only when prompted           |
 | Chat assistants (ChatGPT, Claude apps)           | Model quality, brand          | Multiplayer, unattended, approvals plus Journal, self-hostable; we run _their_ models |
 | Agent builders and automation tools              | Visual flows                  | Judgement instead of brittle flows; Packs that work on day one                        |
-| Enterprise search and agents                     | Knowledge across the company  | Open source, deploy anywhere, priced for small and mid-size teams                     |
+| Enterprise search and agents                     | Knowledge across the company  | Self-managed, deploy anywhere, priced for small and mid-size teams                    |
 
 ### What we will not do
 
@@ -379,12 +385,12 @@ adding Bots.
 One codebase and one set of release artifacts serve two editions
 ([ADR 0006](../adr/0006-self-managed-first-managed-past-volume-triggers.md)).
 
-|             | Self-managed edition                                                                       | Managed SaaS (CognitiveWork Cloud)                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Who runs it | The customer: the same compose stack or upstream's Helm chart                              | Us, on the stack we already run for SIT, UAT and Prod                                                    |
-| When        | First: it is what we run ourselves from Phase 0                                            | When volume justifies it (Phase 2 onwards), components moving to managed services as their triggers fire |
-| Price       | Free open source core; paid support and enterprise features (SSO, policies, offline Packs) | Per seat, with a managed Computer allowance; extra Computer hours metered                                |
-| Models      | The customer's own account or API key                                                      | The customer's own account, or pass-through at cost (no margin on tokens)                                |
+|             | Self-managed edition                                                                                              | Managed SaaS (CognitiveWork Cloud)                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Who runs it | The customer: the same compose stack or upstream's Helm chart                                                     | Us, on the stack we already run for SIT, UAT and Prod                                                    |
+| When        | First: it is what we run ourselves from Phase 0                                                                   | When volume justifies it (Phase 2 onwards), components moving to managed services as their triggers fire |
+| Price       | A commercial licence per seat (self-managed), with enterprise features (SSO, policies, offline Packs) and support | Per seat, with a managed Computer allowance; extra Computer hours metered                                |
+| Models      | The customer's own account or API key                                                                             | The customer's own account, or pass-through at cost (no margin on tokens)                                |
 
 - **Self-managed first.** Running our own stack exactly as customers will is how the
   self-managed edition stays good, and it costs nothing until there is volume.
@@ -392,15 +398,15 @@ One codebase and one set of release artifacts serve two editions
 
 ## 8. Risks and how we handle them
 
-| Risk                                                | Likelihood | Mitigation                                                                              | Signal to change course                                    |
-| --------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Upstream diverges, slows or changes direction       | Medium     | Thin fork, upstreamable seams; Apache-2.0 code we already have stays ours               | Sync time above 1 day for 3 weeks running                  |
-| Providers restrict unattended use of consumer plans | Medium     | API keys and business plans as the default for unattended Bots (spike S5)               | Terms change, or partners get warnings                     |
-| Big suites ship "good enough" agents                | High       | Cross-tool, multiplayer, approvals and Journal, open source; win on Outcomes in a wedge | Partners churn to a suite feature                          |
-| Prompt injection through email or web               | High       | Approvals on side effects from untrusted content, least-privilege Packs, Journal        | Any unapproved external side effect: stop, then postmortem |
-| Managed Computers cost too much                     | Medium     | Scale-to-zero, shared pools for light Bots, metered overage (spike S3)                  | Gross margin below 60%                                     |
-| Packs are low quality                               | Medium     | Mandatory evaluations, verified tier, acceptance-rate monitoring                        | Acceptance rate below 70% on a Pack                        |
-| Spreading too thin                                  | High       | One wedge, three Packs, phase exit criteria                                             | Phase 1 slips more than 6 weeks                            |
+| Risk                                                | Likelihood | Mitigation                                                                               | Signal to change course                                    |
+| --------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Upstream diverges, slows or changes direction       | Medium     | Thin fork, upstreamable seams; Apache-2.0 code we already have stays ours                | Sync time above 1 day for 3 weeks running                  |
+| Providers restrict unattended use of consumer plans | Medium     | API keys and business plans as the default for unattended Bots (spike S5)                | Terms change, or partners get warnings                     |
+| Big suites ship "good enough" agents                | High       | Cross-tool, multiplayer, approvals and Journal, self-managed; win on Outcomes in a wedge | Partners churn to a suite feature                          |
+| Prompt injection through email or web               | High       | Approvals on side effects from untrusted content, least-privilege Packs, Journal         | Any unapproved external side effect: stop, then postmortem |
+| Managed Computers cost too much                     | Medium     | Scale-to-zero, shared pools for light Bots, metered overage (spike S3)                   | Gross margin below 60%                                     |
+| Packs are low quality                               | Medium     | Mandatory evaluations, verified tier, acceptance-rate monitoring                         | Acceptance rate below 70% on a Pack                        |
+| Spreading too thin                                  | High       | One wedge, three Packs, phase exit criteria                                              | Phase 1 slips more than 6 weeks                            |
 
 ## 9. How we re-engineer safely
 

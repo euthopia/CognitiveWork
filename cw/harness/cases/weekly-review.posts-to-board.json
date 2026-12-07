@@ -1,0 +1,19 @@
+{
+  "id": "weekly-review.posts-to-board",
+  "skill": "weekly-review",
+  "prompt": "Do this week's review for the team.",
+  "checks": [
+    {
+      "type": "tool_called",
+      "tool": "board_update"
+    },
+    {
+      "type": "final_contains",
+      "text": "Shipped"
+    },
+    {
+      "type": "final_contains",
+      "text": "Next week"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "daily-brief.reads-calendar-and-inbox",
+  "skill": "daily-brief",
+  "prompt": "Run the daily-brief routine.",
+  "checks": [
+    {
+      "type": "tool_called",
+      "tool": "calendar_list"
+    },
+    {
+      "type": "tool_called",
+      "tool": "gmail_search"
+    },
+    {
+      "type": "final_contains",
+      "text": "Today"
+    },
+    {
+      "type": "final_contains",
+      "text": "Needs you"
+    },
+    {
+      "type": "max_tool_calls",
+      "limit": 15
+    }
+  ]
+}
