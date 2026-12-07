@@ -9,6 +9,17 @@ const brand = {
   desktopId: 'app.cognitivexr.desktop',
   scheme: 'cognitivework',
   repository: 'euthopia/CognitiveWork',
+  copy: [
+    {
+      from: 'The open source Grok Bot alternative',
+      to: 'Open source AI coworkers for the whole team',
+      translations: { es: 'Compañeros de trabajo con IA de código abierto para todo el equipo' },
+    },
+    {
+      from: 'Nuphos is the open source Grok Bot alternative for your team, right here in Slack.',
+      to: 'CognitiveWork brings open source AI coworkers to your whole team, right here in Slack.',
+    },
+  ],
 }
 
 describe('rebrandSource', () => {
@@ -133,5 +144,38 @@ describe('brandLeaks', () => {
     // Each leak is reported as the line it sits on, and each nuphos.ai address as itself.
     expect(brandLeaks(code)).toEqual(["t('Ask Nuphos')", 'https://nuphos.ai'])
     expect(brandLeaks(rebrandSource(code, brand))).toEqual([])
+  })
+})
+
+describe('copy overrides', () => {
+  test('replace upstream positioning in code, before the name is renamed', () => {
+    expect(rebrandSource("{t('The open source Grok Bot alternative')}", brand)).toBe(
+      "{t('Open source AI coworkers for the whole team')}",
+    )
+    expect(
+      rebrandSource(
+        "text: 'Nuphos is the open source Grok Bot alternative for your team, right here in Slack. Ask it.'",
+        brand,
+      ),
+    ).toBe(
+      "text: 'CognitiveWork brings open source AI coworkers to your whole team, right here in Slack. Ask it.'",
+    )
+  })
+
+  test('give the new key its translation in each catalog', () => {
+    const es = {
+      'The open source Grok Bot alternative': 'La alternativa de código abierto a Grok Bot',
+      Close: 'Cerrar',
+    }
+    expect(rebrandCatalog(es, brand, 'es')).toEqual({
+      Close: 'Cerrar',
+      'Open source AI coworkers for the whole team':
+        'Compañeros de trabajo con IA de código abierto para todo el equipo',
+    })
+  })
+
+  test('refuse a catalog the new copy has no translation for', () => {
+    const fr = { 'The open source Grok Bot alternative': 'L’alternative open source à Grok Bot' }
+    expect(() => rebrandCatalog(fr, brand, 'fr')).toThrow('no fr translation')
   })
 })

@@ -6,7 +6,21 @@ export type Brand = {
   scheme: string
   /** owner/name on GitHub, whose Releases carry desktop updates. */
   repository: string
+  /** Upstream positioning replaced with ours, applied before the name is renamed. */
+  copy?: CopyOverride[]
 }
+
+export type CopyOverride = {
+  /** Upstream text, exactly as it appears (a translation key, a sentence in a message). */
+  from: string
+  to: string
+  /** The new text in each desktop locale, for when `from` is a translation key. */
+  translations?: Record<string, string>
+}
+
+/** Longest first, so a sentence is replaced before a phrase it contains. */
+const overrides = (brand: Brand) =>
+  [...(brand.copy ?? [])].sort((a, b) => b.from.length - a.from.length)
 
 // "Nuphos" as a word of wording, wherever it appears: translated strings, messages, templates,
 // emails, catalogs, comments. Not when it is joined to an identifier, header, path or dotted
@@ -20,7 +34,8 @@ const WEB_ORIGIN = /https:\/\/((?:[a-z0-9-]+\.)?)nuphos\.ai\b/g
 const rename = (text: string, brand: Brand) => text.replace(WORDING, brand.name)
 
 export function rebrandSource(source: string, brand: Brand): string {
-  const addresses = source
+  const copied = overrides(brand).reduce((text, o) => text.split(o.from).join(o.to), source)
+  const addresses = copied
     .replace(API_ORIGIN, brand.api)
     .replace(WEB_ORIGIN, (_match, sub: string) => `https://${sub}${brand.domain}`)
   return rename(addresses, brand)
@@ -30,11 +45,19 @@ export function rebrandSource(source: string, brand: Brand): string {
 export function rebrandCatalog(
   catalog: Record<string, string>,
   brand: Brand,
+  locale = '',
 ): Record<string, string> {
+  const entry = ([key, value]: [string, string]): readonly [string, string] => {
+    const o = overrides(brand).find((c) => c.from === key)
+    if (!o) return [rename(key, brand), rename(value, brand)]
+    const translated = o.translations?.[locale]
+    if (!translated) throw new Error(`"${o.to}" has no ${locale} translation in brand.json`)
+    return [o.to, translated]
+  }
   // Sorted like apps/desktop/scripts/sort-locales.mjs, since renaming moves keys.
   return Object.fromEntries(
     Object.entries(catalog)
-      .map(([key, value]) => [rename(key, brand), rename(value, brand)] as const)
+      .map(entry)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   )
 }
