@@ -1,16 +1,24 @@
-// Applies the CognitiveWork brand (cw/brand/brand.json) to the desktop app in a source tree,
-// for release builds (ADR 0004). It rewrites files in place, so it runs on a throwaway copy
-// or a CI checkout, never on your working tree:
+// Applies the CognitiveWork brand (cw/brand/brand.json) to a source tree, for release builds
+// (ADR 0004). It rewrites files in place, so it runs on a throwaway copy or a CI checkout,
+// never on your working tree:
 //
-//   bun cw/brand/apply.ts <source root>            rebrand, then check for leaks
+//   bun cw/brand/apply.ts <source root>            rebrand every app, then check for leaks
 //   bun cw/brand/apply.ts <source root> --check    only check
 //
-// It changes: translated strings in the renderer and the Electron main process, the
-// translation catalogs (keys and values together), nuphos.ai addresses, the window title, and
-// electron-builder's identity, deep-link schemes, update feed and macOS prompts. Code
-// identifiers and nuphos:// deep links are left as they are.
-import { readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+// Every app (desktop, backend, iOS, Android): "Nuphos" as wording becomes CognitiveWork, and
+// nuphos.ai addresses become cognitivexr.app. The desktop also gets its translation catalogs
+// (keys and values together), window title, electron-builder identity and icons. Left as they
+// are: code identifiers, settings, headers and nuphos:// links (names other code matches), and
+// LICENSE / NOTICE, whose attribution Apache-2.0 requires.
+import {
+  copyFileSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { basename, join, relative, resolve } from 'node:path'
 
 import {
   brandLeaks,
@@ -29,10 +37,16 @@ type BrandFile = {
   repository: string
   ids: { desktop: string; scheme: string }
   environments: { prod: { api: string } }
+  /** Upstream file (relative to the source root) → its CognitiveWork replacement (relative to this repo). */
+  assets: Record<string, string>
+}
+
+function loadBrandFile(): BrandFile {
+  return JSON.parse(readFileSync(join(here, 'brand.json'), 'utf8')) as BrandFile
 }
 
 export function loadBrand(): Brand {
-  const file = JSON.parse(readFileSync(join(here, 'brand.json'), 'utf8')) as BrandFile
+  const file = loadBrandFile()
   return {
     name: file.name,
     domain: file.domain,
@@ -43,16 +57,52 @@ export function loadBrand(): Brand {
   }
 }
 
-/** Source files a user's eyes reach through: renderer and Electron main, never tests. */
-function sourceFiles(dir: string): string[] {
+/** Where each app's user-facing wording lives. Tests are left alone: they assert upstream's. */
+const TARGETS = [
+  { app: 'desktop', dirs: ['apps/desktop/src', 'apps/desktop/electron'], files: /\.tsx?$/ },
+  {
+    app: 'backend',
+    dirs: ['apps/backend/src', 'apps/backend/bin'],
+    files: /\.(ts|md|sh|py)$|^nuphos-admin$/,
+  },
+  {
+    app: 'ios',
+    dirs: [
+      'apps/ios/nuphos-ios',
+      'apps/ios/NuphosWidgets',
+      'apps/ios/NuphosNotifications',
+      'apps/ios/NuphosShare',
+      'apps/ios/Shared',
+      'apps/ios/ShareSupport',
+    ],
+    files: /\.(swift|xcstrings|strings|plist)$/,
+  },
+  { app: 'android', dirs: ['apps/android/app/src/main'], files: /\.(kt|xml)$/ },
+]
+const SKIP_DIRS = new Set(['node_modules', 'test', 'tests', 'UITests', 'androidTest', 'dist'])
+const TEST_FILE = /\.test\.|Tests?\.(swift|kt)$/
+
+function walk(dir: string, files: RegExp): string[] {
   const out: string[] = []
-  for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry.startsWith('.')) continue
+  let entries: string[]
+  try {
+    entries = readdirSync(dir)
+  } catch {
+    return out // an app this tree does not have
+  }
+  for (const entry of entries) {
+    if (entry.startsWith('.') || SKIP_DIRS.has(entry)) continue
     const path = join(dir, entry)
-    if (statSync(path).isDirectory()) out.push(...sourceFiles(path))
-    else if (/\.(ts|tsx)$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(path)
+    if (statSync(path).isDirectory()) out.push(...walk(path, files))
+    else if (files.test(entry) && !TEST_FILE.test(entry)) out.push(path)
   }
   return out
+}
+
+function wordingFiles(root: string): { app: string; path: string }[] {
+  return TARGETS.flatMap(({ app, dirs, files }) =>
+    dirs.flatMap((dir) => walk(join(root, dir), files).map((path) => ({ app, path }))),
+  )
 }
 
 function edit(path: string, change: (text: string) => string): boolean {
@@ -63,14 +113,11 @@ function edit(path: string, change: (text: string) => string): boolean {
 }
 
 function apply(root: string, brand: Brand): void {
-  const desktop = join(root, 'apps/desktop')
-  let files = 0
-  for (const path of [
-    ...sourceFiles(join(desktop, 'src')),
-    ...sourceFiles(join(desktop, 'electron')),
-  ]) {
-    if (edit(path, (text) => rebrandSource(text, brand))) files++
+  const changed: Record<string, number> = {}
+  for (const { app, path } of wordingFiles(root)) {
+    if (edit(path, (text) => rebrandSource(text, brand))) changed[app] = (changed[app] ?? 0) + 1
   }
+  const desktop = join(root, 'apps/desktop')
   const locales = join(desktop, 'src/i18n/locales')
   for (const name of readdirSync(locales).filter((n) => n.endsWith('.json'))) {
     edit(join(locales, name), (text) => {
@@ -85,18 +132,28 @@ function apply(root: string, brand: Brand): void {
     const pkg = JSON.parse(text) as { build: Record<string, unknown> }
     return `${JSON.stringify(rebrandDesktopPackage(pkg, brand), null, 2)}\n`
   })
-  console.log(`Rebranded ${files} source files, the catalogs, index.html and package.json.`)
+  const assets = Object.entries(loadBrandFile().assets)
+  for (const [target, source] of assets) copyFileSync(join(repo, source), join(root, target))
+  const summary = Object.entries(changed)
+    .map(([app, n]) => `${app} ${n}`)
+    .join(', ')
+  console.log(
+    `Rebranded files (${summary}), the desktop catalogs, title and identity, and ${assets.length} icon and logo files.`,
+  )
 }
 
 function check(root: string): number {
-  const desktop = join(root, 'apps/desktop')
   let count = 0
-  for (const path of [
-    ...sourceFiles(join(desktop, 'src')),
-    ...sourceFiles(join(desktop, 'electron')),
-  ]) {
+  for (const { path } of wordingFiles(root)) {
     const leaks = brandLeaks(readFileSync(path, 'utf8'))
     for (const leak of leaks) console.error(`${relative(root, path)}: ${leak}`)
+    count += leaks.length
+  }
+  const desktop = join(root, 'apps/desktop')
+  for (const name of readdirSync(join(desktop, 'src/i18n/locales'))) {
+    const leaks = brandLeaks(readFileSync(join(desktop, 'src/i18n/locales', name), 'utf8'))
+    if (leaks.length)
+      console.error(`apps/desktop/src/i18n/locales/${name}: ${leaks.length} entries`)
     count += leaks.length
   }
   const pkg = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')) as {
@@ -105,6 +162,13 @@ function check(root: string): number {
   if (pkg.build.productName === 'Nuphos') {
     console.error('apps/desktop/package.json: productName is still Nuphos')
     count++
+  }
+  // Icons and logos: each upstream image must have been replaced by its CognitiveWork file.
+  for (const [target, source] of Object.entries(loadBrandFile().assets)) {
+    if (!readFileSync(join(root, target)).equals(readFileSync(join(repo, source)))) {
+      console.error(`${target}: still upstream's image (expected ${basename(source)})`)
+      count++
+    }
   }
   return count
 }
@@ -125,4 +189,4 @@ if (leaks > 0) {
   console.error(`${leaks} place(s) still show the upstream brand.`)
   process.exit(1)
 }
-console.log('No upstream brand left in translated strings, web addresses or app identity.')
+console.log('No upstream brand left in wording, web addresses, app identity, icons or logos.')
