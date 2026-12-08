@@ -117,6 +117,10 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # The pack tests read bundles with upstream's own Bot-bundle parser and schema.
+      - name: Install backend dependencies
+        working-directory: apps/backend
+        run: bun install --frozen-lockfile
       - name: Release tool tests
         run: bun test cw
       - name: Dev script tests
