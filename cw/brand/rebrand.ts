@@ -26,19 +26,29 @@ const overrides = (brand: Brand) =>
 // emails, catalogs, comments. Not when it is joined to an identifier, header, path or dotted
 // name (NuphosApi, X-Nuphos-…, Nuphos-Desktop/1.0, Theme.Nuphos, nuphos, NUPHOS_), since
 // those are names other code, the mobile apps or the upstream runtime match exactly.
-const WORDING = /(?<![\w$.\-/])Nuphos(?![\w$\-])/g
-const API_ORIGIN = /https:\/\/api\.nuphos\.ai\b/g
-// nuphos.ai and its subdomains other than api. (docs., www.): the product's web pages.
-const WEB_ORIGIN = /https:\/\/((?:[a-z0-9-]+\.)?)nuphos\.ai\b/g
+// After a slash only as the start of a sentence (a regex literal like /Nuphos couldn't …/),
+// never as a path segment or role name (Application Support/Nuphos/, roleName/Nuphos).
+const WORDING = /(?<![\w$.\-/])Nuphos(?![\w$\-])|(?<=\/)Nuphos(?= )/g
+// The nuphos.ai domain and its subdomains, in any case, with or without a scheme, and with
+// regex-escaped dots (nuphos\.ai) as tests and URL checks write them. api. maps to our API
+// host; every other subdomain (www., docs., app.) keeps its name on our domain.
+const HOST = /(?<![\w-])((?:[a-z0-9-]+\\?\.)*)nuphos(\\?\.)ai(?![\w-])/gi
 
-const rename = (text: string, brand: Brand) => text.replace(WORDING, brand.name)
+/** The name as wording, and the domain wherever it appears. */
+const rename = (text: string, brand: Brand) => {
+  const apiHost = new URL(brand.api).host
+  return text
+    .replace(HOST, (_match, subs: string, dot: string) => {
+      const sub = subs.toLowerCase().replaceAll('\\', '')
+      const host = sub === 'api.' ? apiHost : `${sub}${brand.domain}`
+      return host.replaceAll('.', dot)
+    })
+    .replace(WORDING, brand.name)
+}
 
 export function rebrandSource(source: string, brand: Brand): string {
   const copied = overrides(brand).reduce((text, o) => text.split(o.from).join(o.to), source)
-  const addresses = copied
-    .replace(API_ORIGIN, brand.api)
-    .replace(WEB_ORIGIN, (_match, sub: string) => `https://${sub}${brand.domain}`)
-  return rename(addresses, brand)
+  return rename(copied, brand)
 }
 
 /** A translation catalog is keyed by the English source text, so keys change with the code. */
@@ -93,7 +103,22 @@ export function brandLeaks(source: string): string[] {
     const line = source.slice(source.lastIndexOf('\n', match.index) + 1).split('\n', 1)[0] ?? ''
     leaks.push(line.trim().slice(0, 120))
   }
-  // WEB_ORIGIN also matches api.nuphos.ai.
-  for (const match of source.matchAll(WEB_ORIGIN)) leaks.push(match[0])
+  for (const match of source.matchAll(HOST)) leaks.push(match[0])
   return leaks
+}
+
+/**
+ * Marks upstream tests of behaviour we change on purpose as skipped, by exact name. A name that
+ * no longer matches throws, so the list of differences can't go stale unnoticed.
+ */
+export function skipTests(source: string, names: string[]): string {
+  return names.reduce((text, name) => {
+    const quoted = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const call = new RegExp(`\\b(test|it)\\((\\s*)(['"\`])${quoted}\\3`, 'g')
+    if (!call.test(text)) throw new Error(`No test named "${name}" to skip`)
+    return text.replace(
+      call,
+      (_m, fn: string, space: string, q: string) => `${fn}.skip(${space}${q}${name}${q}`,
+    )
+  }, source)
 }

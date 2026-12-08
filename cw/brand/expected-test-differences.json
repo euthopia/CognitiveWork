@@ -1,0 +1,21 @@
+{
+  "skip": [
+    {
+      "file": "apps/desktop/electron/analytics.test.ts",
+      "test": "the setting never builds the client before the app is ready, and toggles it after",
+      "reason": "Privacy: CognitiveWork ships with no analytics key (brand.json removes upstream's PostHog key), so the client is never built. Upstream's test expects it to be."
+    },
+    {
+      "file": "apps/backend/src/lib/claude-code-preview/preview-prompt.test.ts",
+      "test": "states the Zeabur rule once, conditioned on an attached provider",
+      "reason": "ADR 0007: the agent prompt drops upstream's DevOps sections, the Zeabur rule among them (brand.json prompt.drop)."
+    }
+  ],
+  "keep": [
+    {
+      "file": "apps/backend/src/lib/claude-code-preview/box-update.test.ts",
+      "from": "const WRITTEN_AGENTS = {",
+      "reason": "From that line on, its fixtures are upstream's runtime-image files byte for byte, matched by sha256. The image is upstream's, so renaming them would test a file that never exists."
+    }
+  ]
+}

@@ -4,6 +4,11 @@
 //
 //   bun cw/brand/apply.ts <source root>            rebrand every app, then check for leaks
 //   bun cw/brand/apply.ts <source root> --check    only check
+//   bun cw/brand/apply.ts <source root> --with-tests
+//       also rebrand the tests and e2e scenarios, so they test the CognitiveWork build: they
+//       then expect "CognitiveWork" and cognitivexr.app wherever they expected upstream's.
+//       Tests of behaviour we change on purpose are handled as expected-test-differences.json
+//       says, each with its reason.
 //
 // Every app (desktop, backend, iOS, Android): "Nuphos" as wording becomes CognitiveWork, and
 // nuphos.ai addresses become cognitivexr.app. The desktop also gets its translation catalogs
@@ -27,6 +32,7 @@ import {
   rebrandCatalog,
   rebrandDesktopPackage,
   rebrandSource,
+  skipTests,
   type Brand,
   type CopyOverride,
 } from './rebrand.ts'
@@ -67,7 +73,10 @@ export function loadBrand(): Brand {
   }
 }
 
-/** Where each app's user-facing wording lives. Tests are left alone: they assert upstream's. */
+/**
+ * Where each app's user-facing wording lives. Tests are rebranded only with --with-tests, so a
+ * test run checks the CognitiveWork build against CognitiveWork wording.
+ */
 const TARGETS = [
   { app: 'desktop', dirs: ['apps/desktop/src', 'apps/desktop/electron'], files: /\.tsx?$/ },
   {
@@ -89,10 +98,16 @@ const TARGETS = [
   },
   { app: 'android', dirs: ['apps/android/app/src/main'], files: /\.(kt|xml)$/ },
 ]
-const SKIP_DIRS = new Set(['node_modules', 'test', 'tests', 'UITests', 'androidTest', 'dist'])
+/** Tests outside the app sources, rebranded only with --with-tests. */
+const TEST_TARGETS = [
+  { app: 'e2e', dirs: ['scripts/e2e'], files: /\.(ts|mjs)$/ },
+  { app: 'desktop', dirs: ['apps/desktop/local-runtime'], files: /\.test\.mjs$/ },
+]
+const TEST_DIRS = new Set(['test', 'tests', 'UITests', 'androidTest'])
+const SKIP_DIRS = new Set(['node_modules', 'dist'])
 const TEST_FILE = /\.test\.|Tests?\.(swift|kt)$/
 
-function walk(dir: string, files: RegExp): string[] {
+function walk(dir: string, files: RegExp, withTests = false): string[] {
   const out: string[] = []
   let entries: string[]
   try {
@@ -102,17 +117,52 @@ function walk(dir: string, files: RegExp): string[] {
   }
   for (const entry of entries) {
     if (entry.startsWith('.') || SKIP_DIRS.has(entry)) continue
+    if (!withTests && TEST_DIRS.has(entry)) continue
     const path = join(dir, entry)
-    if (statSync(path).isDirectory()) out.push(...walk(path, files))
-    else if (files.test(entry) && !TEST_FILE.test(entry)) out.push(path)
+    if (statSync(path).isDirectory()) out.push(...walk(path, files, withTests))
+    else if (files.test(entry) && (withTests || !TEST_FILE.test(entry))) out.push(path)
   }
   return out
 }
 
-function wordingFiles(root: string): { app: string; path: string }[] {
-  return TARGETS.flatMap(({ app, dirs, files }) =>
-    dirs.flatMap((dir) => walk(join(root, dir), files).map((path) => ({ app, path }))),
+/**
+ * Upstream tests of behaviour CognitiveWork changes on purpose, each with its reason: `skip`
+ * tests are marked skipped, `keep` leaves a file's tail as upstream wrote it.
+ */
+type TestDifferences = {
+  skip: { file: string; test: string; reason: string }[]
+  /** The file's text from the line `from` to its end. */
+  keep: { file: string; from: string; reason: string }[]
+}
+const differences = JSON.parse(
+  readFileSync(join(here, 'expected-test-differences.json'), 'utf8'),
+) as TestDifferences
+
+function wordingFiles(root: string, withTests = false): { app: string; path: string }[] {
+  return [...TARGETS, ...(withTests ? TEST_TARGETS : [])].flatMap(({ app, dirs, files }) =>
+    dirs.flatMap((dir) => walk(join(root, dir), files, withTests).map((path) => ({ app, path }))),
   )
+}
+
+/** Rebrands a file's text, except a `keep` tail, which stays as upstream wrote it. */
+function rebrandFile(root: string, path: string, text: string, brand: Brand): string {
+  const keep = differences.keep.find((k) => join(root, k.file) === path)
+  if (!keep) return rebrandSource(text, brand)
+  const at = text.indexOf(keep.from)
+  if (at < 0) throw new Error(`${keep.file} no longer has "${keep.from}" to keep from`)
+  return rebrandSource(text.slice(0, at), brand) + text.slice(at)
+}
+
+function skipDifferences(root: string): void {
+  const byFile = Map.groupBy(differences.skip, (d) => d.file)
+  for (const [file, tests] of byFile) {
+    edit(join(root, file), (text) =>
+      skipTests(
+        text,
+        tests.map((t) => t.test),
+      ),
+    )
+  }
 }
 
 /** Every file under `dir`, as paths relative to it. */
@@ -162,13 +212,15 @@ function composeAgentPrompt(root: string): void {
   )
 }
 
-function apply(root: string, brand: Brand): void {
+function apply(root: string, brand: Brand, withTests: boolean): void {
   // Before the wording pass: the sections to drop are named by upstream's headings.
   composeAgentPrompt(root)
   const changed: Record<string, number> = {}
-  for (const { app, path } of wordingFiles(root)) {
-    if (edit(path, (text) => rebrandSource(text, brand))) changed[app] = (changed[app] ?? 0) + 1
+  for (const { app, path } of wordingFiles(root, withTests)) {
+    if (edit(path, (text) => rebrandFile(root, path, text, brand)))
+      changed[app] = (changed[app] ?? 0) + 1
   }
+  if (withTests) skipDifferences(root)
   const desktop = join(root, 'apps/desktop')
   const locales = join(desktop, 'src/i18n/locales')
   for (const name of readdirSync(locales).filter((n) => n.endsWith('.json'))) {
@@ -255,17 +307,19 @@ function check(root: string): number {
   return count
 }
 
-const [target, flag] = process.argv.slice(2)
+const [target, ...flags] = process.argv.slice(2)
+const checkOnly = flags.includes('--check')
+const withTests = flags.includes('--with-tests')
 if (!target) {
-  console.error('Usage: bun cw/brand/apply.ts <source root> [--check]')
+  console.error('Usage: bun cw/brand/apply.ts <source root> [--check | --with-tests]')
   process.exit(2)
 }
 const root = resolve(target)
-if (flag !== '--check' && realpathSync(root) === realpathSync(repo) && !process.env.CI) {
+if (!checkOnly && realpathSync(root) === realpathSync(repo) && !process.env.CI) {
   console.error('Refusing to rewrite your working tree. Run it on a copy, or in CI.')
   process.exit(2)
 }
-if (flag !== '--check') apply(root, loadBrand())
+if (!checkOnly) apply(root, loadBrand(), withTests)
 const leaks = check(root)
 if (leaks > 0) {
   console.error(`${leaks} place(s) still show the upstream brand.`)

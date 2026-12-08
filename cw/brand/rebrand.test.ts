@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { brandLeaks, rebrandCatalog, rebrandDesktopPackage, rebrandSource } from './rebrand.ts'
+import {
+  brandLeaks,
+  rebrandCatalog,
+  rebrandDesktopPackage,
+  rebrandSource,
+  skipTests,
+} from './rebrand.ts'
 
 const brand = {
   name: 'CognitiveWork',
@@ -141,8 +147,8 @@ describe('brandLeaks', () => {
   test('lists what users would still see of the upstream brand, and nothing after rebranding', () => {
     const code =
       "t('Ask Nuphos')\nconst docs = 'https://nuphos.ai/docs'\nconst env = 'NUPHOS_API_URL'"
-    // Each leak is reported as the line it sits on, and each nuphos.ai address as itself.
-    expect(brandLeaks(code)).toEqual(["t('Ask Nuphos')", 'https://nuphos.ai'])
+    // Each leak is reported as the line it sits on, and each nuphos.ai host as itself.
+    expect(brandLeaks(code)).toEqual(["t('Ask Nuphos')", 'nuphos.ai'])
     expect(brandLeaks(rebrandSource(code, brand))).toEqual([])
   })
 })
@@ -177,5 +183,65 @@ describe('copy overrides', () => {
   test('refuse a catalog the new copy has no translation for', () => {
     const fr = { 'The open source Grok Bot alternative': 'L’alternative open source à Grok Bot' }
     expect(() => rebrandCatalog(fr, brand, 'fr')).toThrow('no fr translation')
+  })
+})
+
+describe('addresses and wording in every form', () => {
+  test('a nuphos.ai domain becomes ours, bare, uppercase or regex-escaped', () => {
+    expect(
+      rebrandSource("const hosts = ['nuphos.ai', 'www.nuphos.ai', 'app.nuphos.ai']", brand),
+    ).toBe("const hosts = ['cognitivexr.app', 'www.cognitivexr.app', 'app.cognitivexr.app']")
+    expect(rebrandSource("assert(isCloud('https://API.NUPHOS.AI/'))", brand)).toBe(
+      "assert(isCloud('https://api.cognitivexr.app/'))",
+    )
+    expect(rebrandSource('/curl -fsSL https:\\/\\/nuphos\\.ai\\/install/', brand)).toBe(
+      '/curl -fsSL https:\\/\\/cognitivexr\\.app\\/install/',
+    )
+    expect(rebrandSource('from: "noreply@nuphos.ai"', brand)).toBe(
+      'from: "noreply@cognitivexr.app"',
+    )
+  })
+
+  test('the name is renamed in a regex literal too', () => {
+    expect(rebrandSource('assert.match(page, /Nuphos couldn.t save your sign-in/)', brand)).toBe(
+      'assert.match(page, /CognitiveWork couldn.t save your sign-in/)',
+    )
+  })
+})
+
+test('catalog keys follow the code when an address is part of the text', () => {
+  expect(
+    rebrandCatalog({ 'Web sign-in (nuphos.ai)': 'Web サインイン（nuphos.ai）' }, brand, 'ja'),
+  ).toEqual({
+    'Web sign-in (cognitivexr.app)': 'Web サインイン（cognitivexr.app）',
+  })
+})
+
+test('an escaped subdomain stays escaped once', () => {
+  expect(rebrandSource('/https:\\/\\/www\\.nuphos\\.ai/', brand)).toBe(
+    '/https:\\/\\/www\\.cognitivexr\\.app/',
+  )
+  expect(rebrandSource('/api\\.nuphos\\.ai/', brand)).toBe('/api\\.cognitivexr\\.app/')
+})
+
+test('a name after a slash in a path or role ARN stays, since it names something real', () => {
+  expect(rebrandSource("roleArn: 'qcs::cam::uin/100001:roleName/Nuphos'", brand)).toBe(
+    "roleArn: 'qcs::cam::uin/100001:roleName/Nuphos'",
+  )
+  expect(rebrandSource("'~/Library/Application Support/Nuphos/logs'", brand)).toBe(
+    "'~/Library/Application Support/Nuphos/logs'",
+  )
+})
+
+describe('skipTests', () => {
+  test('marks every test of that name skipped, whatever the runner calls it', () => {
+    const source = "test('a b', () => {})\n  it(\"a b\", async () => {})\ntest('other', () => {})"
+    expect(skipTests(source, ['a b'])).toBe(
+      "test.skip('a b', () => {})\n  it.skip(\"a b\", async () => {})\ntest('other', () => {})",
+    )
+  })
+
+  test('fails when upstream renamed the test, so the list never goes stale', () => {
+    expect(() => skipTests("test('renamed', () => {})", ['a b'])).toThrow('a b')
   })
 })
