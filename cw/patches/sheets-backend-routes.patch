@@ -1,3 +1,21 @@
+diff --git a/apps/backend/src/routes/route-access.json b/apps/backend/src/routes/route-access.json
+index b3d697502..50d089012 100644
+--- a/apps/backend/src/routes/route-access.json
++++ b/apps/backend/src/routes/route-access.json
+@@ -1082,5 +1082,13 @@
+   "GET /agent/conversations/:sessionId/guest-chats": "user",
+   "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
+   "GET /agent/team-directory": "user",
++  "GET /teams/:teamId/cw/features": "member",
++  "PUT /teams/:teamId/cw/features": "admin",
++  "GET /teams/:teamId/cw/sheets": "member",
++  "POST /teams/:teamId/cw/sheets": "editor",
++  "GET /teams/:teamId/cw/sheets/:sheetId": "member",
++  "GET /teams/:teamId/cw/sheets/:sheetId/cells": "member",
++  "PUT /teams/:teamId/cw/sheets/:sheetId": "editor",
++  "DELETE /teams/:teamId/cw/sheets/:sheetId": "editor",
+   "PATCH /agent/conversations/:sessionId/visibility": "user"
+ }
 diff --git a/apps/backend/src/routes/teams.ts b/apps/backend/src/routes/teams.ts
 index 35c0ab2b6..7681eb18d 100644
 --- a/apps/backend/src/routes/teams.ts
