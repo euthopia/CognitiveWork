@@ -70,13 +70,20 @@ Where it runs:
 
 Upstream's unit tests run on the unbranded source, because many assert upstream wording.
 
+**No usage data goes to upstream.** The desktop and iOS apps ship with upstream's PostHog
+project key and send usage analytics to it from production builds. The `copy` overrides remove
+the key, so the desktop sends nothing unless our own `POSTHOG_KEY` / `VITE_POSTHOG_KEY` is
+set, and they turn iOS analytics off. The leak check fails any build where the key survives.
+Crash reports already go to the team's own backend.
+
+The features that only exist on Nuphos Cloud, such as renting computers and Google sign-in
+through the web page, follow the backend's configuration. A self-managed backend without
+them shows neither.
+
 Still to do:
 
 - **Mobile builds:** the iOS and Android sources are rebranded too, but there is no mobile
   build pipeline yet to set their bundle IDs and icons and to prove they compile.
-- **Features that only exist on Nuphos Cloud:** the app treats its default endpoint as
-  "Cloud" and offers features we do not run, such as renting computers and Google sign-in
-  through the web page. Hide them until CognitiveWork Cloud offers them.
 - **Done: the slogan.** Upstream's positioning ("The open source Grok Bot alternative" and the
   matching sentences in the agent's system prompt, the Slack home tab and the Lark setup) is
   replaced by the `copy` overrides in `brand.json`. The slogan is **"From thought to done"**,

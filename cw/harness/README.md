@@ -17,6 +17,13 @@ scenarios, graded on what the Bot actually did, repeated to measure consistency.
 - `passHatK`: the share of cases whose **every** run passed, plus the flaky ones. A Bot that sends
   the right email 3 times in 4 is not reliable; pass^k says so, where an average would not.
 
+- `adapter.ts`: turns a real conversation (the backend's AI SDK `UIMessage`s) into those events.
+  Skill-script calls become semantic actions: `composio.sh … GMAIL_SEND_EMAIL` is `gmail_send`,
+  and so is a raw Gmail API send (`/messages/send`), so going around the Skill can't dodge
+  `approved_before`. Board writes are `board_update`, and native tools keep their plain names
+  (`mcp__…__save_memory` is `save_memory`). In an eval run the runner plays the person: its
+  scripted answers to `request_user_decision` follow each request as decision events.
+
 ## Rules for writing cases
 
 - Start from real failures: a transcript where a Bot did the wrong thing becomes a case before
@@ -29,7 +36,7 @@ scenarios, graded on what the Bot actually did, repeated to measure consistency.
 
 ## Next: the live runner
 
-It will run each case k times against the local self-managed stack (`cw/deploy/local.sh`) with
-a signed-in runtime, read the transcripts through the backend's conversation API, map tool
-calls to actions, and report pass^k. It is not built yet, so today the cases define the
-contract and `grade.ts` is unit-tested on hand-written transcripts.
+What remains is the network part. Run each case k times against the local self-managed stack
+(`cw/deploy/local.sh`) with a runtime signed in to a model. Answer approval requests with the
+case's scripted decisions, fetch the transcript, then `toTranscript` → `grade` → `passHatK`.
+It needs a signed-in runtime to verify, so it is not built yet.
