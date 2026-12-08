@@ -28,3 +28,5 @@ and Boards), so it adds no upstream diff and works against any compatible backen
   the Pack never gets more than it declared.
 - Every Pack ships evaluations that run against the scripted test agent in CI, so a Pack
   upgrade is verified like code.
+- Proven December 2026 (roadmap spike S4): `cw/packs/workspace-core` installs through the public
+  Bot-import routes on a self-managed stack. Upstream's parser reads our bundles in CI.
