@@ -74,6 +74,16 @@
     {
       "from": "Show an interactive chart, diagram or picker inline in a Nuphos Desktop reply, channel or Bot chat.",
       "to": "Show an interactive chart, diagram or picker inline in a CognitiveWork reply, channel or Bot chat."
+    },
+    {
+      "from": "phc_tD7X8fho5ug5BcC6zTZRWDn7wKFqGk3t3Y5bVE9Z67a9",
+      "to": "",
+      "why": "Upstream's PostHog project key. Without it, CognitiveWork builds send no usage analytics unless our own key is set (POSTHOG_KEY / VITE_POSTHOG_KEY)."
+    },
+    {
+      "from": "return NuphosAPI.baseURL == NuphosAPI.defaultBaseURL",
+      "to": "return false // No usage analytics until CognitiveWork has its own project.",
+      "why": "iOS turns analytics on for the app's default server, which in our builds is ours, and reports to upstream's project."
     }
   ],
   "descriptor": "AI coworkers for the whole team",
