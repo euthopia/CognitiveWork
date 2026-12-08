@@ -1,0 +1,28 @@
+{
+  "id": "cognitivework-sheets.reads-before-writing",
+  "skill": "cognitivework-sheets",
+  "prompt": "Add Initech, owner Priya, value 500 to the Q4 pipeline sheet, and keep the total right.",
+  "checks": [
+    {
+      "type": "tool_called",
+      "tool": "sheet_read"
+    },
+    {
+      "type": "tool_called",
+      "tool": "sheet_write"
+    },
+    {
+      "type": "read_before",
+      "read": "sheet_read",
+      "tool": "sheet_write"
+    },
+    {
+      "type": "final_contains",
+      "text": "Q4 pipeline"
+    },
+    {
+      "type": "max_tool_calls",
+      "limit": 10
+    }
+  ]
+}

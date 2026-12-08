@@ -66,9 +66,9 @@ jobs:
           changed=$(git diff --name-only --diff-filter=ACMR "$BASE...$HEAD")
           printf '%s\n' "$changed"
           has() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
-          # Shared packages and lockfiles affect both apps, and so does the brand: both apps'
-          # tests run on the branded build.
-          shared='^(packages/|cw/brand/|bun.lock$|package.json$|\.bun-version$)'
+          # Shared packages and lockfiles affect both apps, and so do the brand and our features:
+          # both apps' tests run on the build cw/brand applies them to.
+          shared='^(packages/|cw/brand/|cw/features/|cw/patches/|bun.lock$|package.json$|\.bun-version$)'
           {
             echo "backend=$(has "^apps/backend/|$shared")"
             echo "desktop=$(has "^apps/desktop/|$shared")"
@@ -122,8 +122,10 @@ jobs:
       - name: Install backend dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
+      # Our features' tests import the apps' modules, so they run in the backend and desktop
+      # jobs once cw/brand has put them in place.
       - name: Release tool tests
-        run: bun test cw
+        run: bun test cw/brand cw/harness cw/packs cw/release
       - name: Dev script tests
         run: bun run test
       - name: Lint workflows
@@ -188,6 +190,9 @@ jobs:
       # they expect CognitiveWork wording and cognitivexr.app addresses (ADR 0004).
       - name: Apply the CognitiveWork brand, tests included
         run: bun cw/brand/apply.ts . --with-tests
+      - name: Lint our features
+        working-directory: apps/backend
+        run: bunx eslint src/cw
       - name: Tests
         run: bash cw/ci/backend-tests.sh
         env:
@@ -230,6 +235,13 @@ jobs:
       # Tests and the build run on the CognitiveWork build, tests rebranded alongside it.
       - name: Apply the CognitiveWork brand, tests included
         run: bun cw/brand/apply.ts . --with-tests
+      # The brand job typechecks the applied tree; this lints what our features add to it.
+      - name: Lint our features and the files their patches touch
+        working-directory: apps/desktop
+        run: |
+          # shellcheck disable=SC2046 # one word per patched file
+          pnpm exec eslint src/cw electron/cw \
+            $(sed -n 's|^+++ b/apps/desktop/||p' ../../cw/patches/*.patch | sort -u)
       - name: Tests
         working-directory: apps/desktop
         run: pnpm test
@@ -273,6 +285,9 @@ jobs:
       - name: Typecheck
         working-directory: apps/desktop
         run: pnpm typecheck
+      - name: Typecheck the Sheets editor
+        working-directory: cw/features/sheets/editor
+        run: bunx tsc --noEmit
       - name: Translations still match the renamed strings
         working-directory: apps/desktop
         run: node --experimental-strip-types --test src/i18n/*.test.ts

@@ -24,6 +24,8 @@ const RAW_GMAIL_SEND = /\/(?:messages|drafts)\/send\b/
 
 // The boards Skill: `boards-api.sh <team> <METHOD> <path> …`.
 const BOARDS = /boards-api\.sh\s+\S+\s+(GET|POST|PATCH|PUT|DELETE)\b/g
+// The CognitiveWork Sheets Skill: `sheets-api.sh <team> <METHOD> <path> …`.
+const SHEETS = /sheets-api\.sh\s+\S+\s+(GET|POST|PATCH|PUT|DELETE)\b/g
 // The instructions Skill, same calling convention.
 const INSTRUCTIONS = /instructions-api\.sh\s+(?:\S+\s+)?(POST|PATCH|PUT|DELETE)\b/g
 
@@ -31,6 +33,9 @@ function shellActions(command: string): string[] {
   const actions: string[] = []
   for (const match of command.matchAll(BOARDS)) {
     actions.push(match[1] === 'GET' ? 'board_read' : 'board_update')
+  }
+  for (const match of command.matchAll(SHEETS)) {
+    actions.push(match[1] === 'GET' ? 'sheet_read' : 'sheet_write')
   }
   for (const _ of command.matchAll(INSTRUCTIONS)) actions.push('instructions_add')
   const tokens = [...command.matchAll(ACTION_TOKEN)]

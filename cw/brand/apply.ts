@@ -32,10 +32,12 @@ import {
   rebrandCatalog,
   rebrandDesktopPackage,
   rebrandSource,
+  mergeTranslations,
   skipTests,
   type Brand,
   type CopyOverride,
 } from './rebrand.ts'
+import { addedLines } from './patches.ts'
 import { composePrompt } from './prompt.ts'
 
 const here = import.meta.dirname
@@ -52,6 +54,10 @@ type BrandFile = {
   copy: CopyOverride[]
   /** Folder in the source tree → our folder whose files are added to it (relative to this repo). */
   overlays?: Record<string, string>
+  /** Our packages built before the overlays copy their output (bun install, then build). */
+  builds?: string[]
+  /** Translation files for our features' wording: English text → { locale: translation }. */
+  translations?: string[]
   /** The agent system prompt: our intro and sections around upstream's general ones. */
   prompt?: { target: string; intro: string; append: string; drop: string[] }
 }
@@ -192,6 +198,68 @@ function applyOverlays(root: string, overlays: Record<string, string>): number {
   return count
 }
 
+/**
+ * Patches register a feature's overlay files in upstream's code (ADR 0008): small unified diffs
+ * in cw/patches, applied in name order after the overlays. One that no longer applies fails the
+ * build, so an upstream change surfaces on the sync pull request.
+ */
+const PATCHES = join(repo, 'cw/patches')
+
+function patchFiles(): string[] {
+  if (!existsSync(PATCHES)) return []
+  return readdirSync(PATCHES)
+    .filter((n) => n.endsWith('.patch'))
+    .sort()
+    .map((n) => join(PATCHES, n))
+}
+
+function gitApply(root: string, patch: string, ...flags: string[]): boolean {
+  const run = Bun.spawnSync(['git', 'apply', '--whitespace=nowarn', ...flags, patch], {
+    cwd: root,
+    stderr: 'pipe',
+  })
+  return run.exitCode === 0
+}
+
+function applyPatches(root: string): number {
+  const patches = patchFiles()
+  for (const patch of patches) {
+    if (!gitApply(root, patch)) {
+      throw new Error(
+        `${relative(repo, patch)} no longer applies: upstream changed the lines it registers in. Refresh it.`,
+      )
+    }
+  }
+  return patches.length
+}
+
+function buildPackages(dirs: string[]): void {
+  for (const dir of dirs) {
+    for (const cmd of [
+      ['bun', 'install', '--frozen-lockfile'],
+      ['bun', 'run', 'build'],
+    ]) {
+      const run = Bun.spawnSync(cmd, { cwd: join(repo, dir), stdout: 'pipe', stderr: 'pipe' })
+      if (run.exitCode !== 0) {
+        throw new Error(`${cmd.join(' ')} failed in ${dir}:\n${run.stderr.toString()}`)
+      }
+    }
+  }
+}
+
+function loadTranslations(): Record<string, Record<string, string>> {
+  return Object.assign(
+    {},
+    ...(loadBrandFile().translations ?? []).map(
+      (file) =>
+        JSON.parse(readFileSync(join(repo, file), 'utf8')) as Record<
+          string,
+          Record<string, string>
+        >,
+    ),
+  )
+}
+
 function edit(path: string, change: (text: string) => string): boolean {
   const before = readFileSync(path, 'utf8')
   const after = change(before)
@@ -213,8 +281,10 @@ function composeAgentPrompt(root: string): void {
 }
 
 function apply(root: string, brand: Brand, withTests: boolean): void {
-  // Before the wording pass: the sections to drop are named by upstream's headings.
+  // Before the wording pass: the sections to drop are named by upstream's headings, and the
+  // patches' context lines are upstream's text as it stands.
   composeAgentPrompt(root)
+  const patched = applyPatches(root)
   const changed: Record<string, number> = {}
   for (const { app, path } of wordingFiles(root, withTests)) {
     if (edit(path, (text) => rebrandFile(root, path, text, brand)))
@@ -223,11 +293,13 @@ function apply(root: string, brand: Brand, withTests: boolean): void {
   if (withTests) skipDifferences(root)
   const desktop = join(root, 'apps/desktop')
   const locales = join(desktop, 'src/i18n/locales')
+  const translations = loadTranslations()
   for (const name of readdirSync(locales).filter((n) => n.endsWith('.json'))) {
     edit(join(locales, name), (text) => {
       const catalog = JSON.parse(text) as Record<string, string>
       const locale = name.replace(/\.json$/, '')
-      return `${JSON.stringify(rebrandCatalog(catalog, brand, locale), null, 2)}\n`
+      const merged = mergeTranslations(rebrandCatalog(catalog, brand, locale), translations, locale)
+      return `${JSON.stringify(merged, null, 2)}\n`
     })
   }
   edit(join(desktop, 'index.html'), (text) =>
@@ -239,12 +311,13 @@ function apply(root: string, brand: Brand, withTests: boolean): void {
   })
   const assets = Object.entries(loadBrandFile().assets)
   for (const [target, source] of assets) copyFileSync(join(repo, source), join(root, target))
+  buildPackages(loadBrandFile().builds ?? [])
   const overlaid = applyOverlays(root, loadBrandFile().overlays ?? {})
   const summary = Object.entries(changed)
     .map(([app, n]) => `${app} ${n}`)
     .join(', ')
   console.log(
-    `Rebranded files (${summary}), the desktop catalogs, title and identity, ${assets.length} icon and logo files, and ${overlaid} overlay files.`,
+    `Rebranded files (${summary}), the desktop catalogs, title and identity, ${assets.length} icon and logo files, ${overlaid} overlay files and ${patched} patches.`,
   )
 }
 
@@ -290,6 +363,18 @@ function check(root: string): number {
     for (const heading of prompt.drop) {
       if (text.includes(`# ${heading}`)) {
         console.error(`${prompt.target}: still has the "${heading}" section`)
+        count++
+      }
+    }
+  }
+  // Patches: every line each one adds must be in its file. (Reversing the patch would not do:
+  // the wording pass may have changed its context lines since.)
+  for (const patch of patchFiles()) {
+    for (const [file, added] of addedLines(readFileSync(patch, 'utf8'))) {
+      const at = join(root, file)
+      const text = existsSync(at) ? readFileSync(at, 'utf8') : ''
+      if (!added.every((line) => text.includes(line))) {
+        console.error(`${relative(repo, patch)}: not applied to ${file}`)
         count++
       }
     }

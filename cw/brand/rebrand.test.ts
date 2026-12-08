@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   brandLeaks,
+  mergeTranslations,
   rebrandCatalog,
   rebrandDesktopPackage,
   rebrandSource,
@@ -243,5 +244,23 @@ describe('skipTests', () => {
 
   test('fails when upstream renamed the test, so the list never goes stale', () => {
     expect(() => skipTests("test('renamed', () => {})", ['a b'])).toThrow('a b')
+  })
+})
+
+describe('mergeTranslations', () => {
+  const ours = { Sheets: { ja: 'シート', fr: 'Feuilles' } }
+
+  test("adds our features' wording to a catalog, kept sorted", () => {
+    expect(Object.keys(mergeTranslations({ Apple: 'A', Zebra: 'Z' }, ours, 'ja'))).toEqual([
+      'Apple',
+      'Sheets',
+      'Zebra',
+    ])
+    expect(mergeTranslations({}, ours, 'fr')).toEqual({ Sheets: 'Feuilles' })
+  })
+
+  test('a missing translation, or a key upstream already has, fails the build', () => {
+    expect(() => mergeTranslations({}, ours, 'ko')).toThrow('ko')
+    expect(() => mergeTranslations({ Sheets: 'x' }, ours, 'ja')).toThrow('Sheets')
   })
 })

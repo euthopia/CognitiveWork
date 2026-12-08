@@ -1,0 +1,212 @@
+{
+  "All sheets": {
+    "es": "Todas las hojas",
+    "fr": "Toutes les feuilles",
+    "id": "Semua sheet",
+    "ja": "すべてのシート",
+    "ko": "모든 시트",
+    "th": "ชีตทั้งหมด",
+    "zh-CN": "所有表格",
+    "zh-TW": "所有表格"
+  },
+  "Ask a Bot to build a sheet": {
+    "es": "Pedir a un Bot que cree una hoja",
+    "fr": "Demander à un Bot de créer une feuille",
+    "id": "Minta Bot membuat sheet",
+    "ja": "Bot にシートを作ってもらう",
+    "ko": "Bot에게 시트 만들기 요청",
+    "th": "ขอให้ Bot สร้างชีต",
+    "zh-CN": "让 Bot 创建表格",
+    "zh-TW": "請 Bot 建立表格"
+  },
+  "Built by a Bot": {
+    "es": "Creada por un Bot",
+    "fr": "Créée par un Bot",
+    "id": "Dibuat oleh Bot",
+    "ja": "Bot が作成",
+    "ko": "Bot이 만듦",
+    "th": "สร้างโดย Bot",
+    "zh-CN": "由 Bot 创建",
+    "zh-TW": "由 Bot 建立"
+  },
+  "Choose what this workspace uses. Turning a feature off hides it but keeps its data.": {
+    "es": "Elige qué usa este espacio de trabajo. Desactivar una función la oculta, pero conserva sus datos.",
+    "fr": "Choisissez ce que cet espace de travail utilise. Désactiver une fonctionnalité la masque mais conserve ses données.",
+    "id": "Pilih apa yang digunakan ruang kerja ini. Mematikan fitur akan menyembunyikannya, tetapi datanya tetap disimpan.",
+    "ja": "このワークスペースで使う機能を選びます。オフにすると非表示になりますが、データは残ります。",
+    "ko": "이 워크스페이스에서 사용할 기능을 선택하세요. 기능을 끄면 숨겨지지만 데이터는 유지됩니다.",
+    "th": "เลือกสิ่งที่พื้นที่ทำงานนี้ใช้ การปิดฟีเจอร์จะซ่อนไว้แต่ยังเก็บข้อมูลไว้",
+    "zh-CN": "选择此工作区使用的功能。关闭功能会将其隐藏，但会保留数据。",
+    "zh-TW": "選擇此工作區使用的功能。關閉功能會將其隱藏，但會保留資料。"
+  },
+  "Could not change workspace features": {
+    "es": "No se pudieron cambiar las funciones del espacio de trabajo",
+    "fr": "Impossible de modifier les fonctionnalités de l'espace de travail",
+    "id": "Tidak dapat mengubah fitur ruang kerja",
+    "ja": "ワークスペースの機能を変更できませんでした",
+    "ko": "워크스페이스 기능을 변경할 수 없습니다",
+    "th": "ไม่สามารถเปลี่ยนฟีเจอร์ของพื้นที่ทำงานได้",
+    "zh-CN": "无法更改工作区功能",
+    "zh-TW": "無法變更工作區功能"
+  },
+  "Could not create the sheet": {
+    "es": "No se pudo crear la hoja",
+    "fr": "Impossible de créer la feuille",
+    "id": "Tidak dapat membuat sheet",
+    "ja": "シートを作成できませんでした",
+    "ko": "시트를 만들 수 없습니다",
+    "th": "ไม่สามารถสร้างชีตได้",
+    "zh-CN": "无法创建表格",
+    "zh-TW": "無法建立表格"
+  },
+  "Could not delete the sheet": {
+    "es": "No se pudo eliminar la hoja",
+    "fr": "Impossible de supprimer la feuille",
+    "id": "Tidak dapat menghapus sheet",
+    "ja": "シートを削除できませんでした",
+    "ko": "시트를 삭제할 수 없습니다",
+    "th": "ไม่สามารถลบชีตได้",
+    "zh-CN": "无法删除表格",
+    "zh-TW": "無法刪除表格"
+  },
+  "Could not save the sheet": {
+    "es": "No se pudo guardar la hoja",
+    "fr": "Impossible d'enregistrer la feuille",
+    "id": "Tidak dapat menyimpan sheet",
+    "ja": "シートを保存できませんでした",
+    "ko": "시트를 저장할 수 없습니다",
+    "th": "ไม่สามารถบันทึกชีตได้",
+    "zh-CN": "无法保存表格",
+    "zh-TW": "無法儲存表格"
+  },
+  "Delete sheet": {
+    "es": "Eliminar hoja",
+    "fr": "Supprimer la feuille",
+    "id": "Hapus sheet",
+    "ja": "シートを削除",
+    "ko": "시트 삭제",
+    "th": "ลบชีต",
+    "zh-CN": "删除表格",
+    "zh-TW": "刪除表格"
+  },
+  "Delete this sheet?": {
+    "es": "¿Eliminar esta hoja?",
+    "fr": "Supprimer cette feuille ?",
+    "id": "Hapus sheet ini?",
+    "ja": "このシートを削除しますか？",
+    "ko": "이 시트를 삭제할까요?",
+    "th": "ลบชีตนี้หรือไม่",
+    "zh-CN": "删除此表格？",
+    "zh-TW": "刪除此表格？"
+  },
+  "Everyone in the workspace loses it, and Bots can no longer update it.": {
+    "es": "Nadie en el espacio de trabajo podrá verla y los Bots ya no podrán actualizarla.",
+    "fr": "Tout l'espace de travail la perd, et les Bots ne pourront plus la mettre à jour.",
+    "id": "Semua orang di ruang kerja kehilangannya, dan Bot tidak bisa lagi memperbaruinya.",
+    "ja": "ワークスペースの全員が見られなくなり、Bot も更新できなくなります。",
+    "ko": "워크스페이스의 모든 사람이 볼 수 없게 되며 Bot도 더 이상 업데이트할 수 없습니다.",
+    "th": "ทุกคนในพื้นที่ทำงานจะไม่เห็นชีตนี้อีก และ Bot จะอัปเดตไม่ได้อีกต่อไป",
+    "zh-CN": "工作区中的所有人都将无法使用它，Bot 也无法再更新它。",
+    "zh-TW": "工作區中的所有人都將無法使用它，Bot 也無法再更新它。"
+  },
+  "New sheet": {
+    "es": "Nueva hoja",
+    "fr": "Nouvelle feuille",
+    "id": "Sheet baru",
+    "ja": "新しいシート",
+    "ko": "새 시트",
+    "th": "ชีตใหม่",
+    "zh-CN": "新建表格",
+    "zh-TW": "新增表格"
+  },
+  "Only Administrators can change workspace features.": {
+    "es": "Solo los administradores pueden cambiar las funciones del espacio de trabajo.",
+    "fr": "Seuls les administrateurs peuvent modifier les fonctionnalités de l'espace de travail.",
+    "id": "Hanya Administrator yang dapat mengubah fitur ruang kerja.",
+    "ja": "ワークスペースの機能を変更できるのは管理者のみです。",
+    "ko": "관리자만 워크스페이스 기능을 변경할 수 있습니다.",
+    "th": "เฉพาะผู้ดูแลระบบเท่านั้นที่เปลี่ยนฟีเจอร์ของพื้นที่ทำงานได้",
+    "zh-CN": "只有管理员可以更改工作区功能。",
+    "zh-TW": "只有管理員可以變更工作區功能。"
+  },
+  "Sheets": {
+    "es": "Hojas",
+    "fr": "Feuilles",
+    "id": "Sheets",
+    "ja": "シート",
+    "ko": "시트",
+    "th": "ชีต",
+    "zh-CN": "表格",
+    "zh-TW": "表格"
+  },
+  "Sheets is off for this workspace. An Administrator can turn it on in Settings, under General.": {
+    "es": "Hojas está desactivado en este espacio de trabajo. Un administrador puede activarlo en Configuración, en General.",
+    "fr": "Feuilles est désactivé pour cet espace de travail. Un administrateur peut l'activer dans Réglages, sous Général.",
+    "id": "Sheets nonaktif untuk ruang kerja ini. Administrator dapat mengaktifkannya di Pengaturan, bagian Umum.",
+    "ja": "このワークスペースではシートがオフです。管理者が「設定」の「一般」でオンにできます。",
+    "ko": "이 워크스페이스에서는 시트가 꺼져 있습니다. 관리자가 설정의 일반에서 켤 수 있습니다.",
+    "th": "ชีตปิดอยู่สำหรับพื้นที่ทำงานนี้ ผู้ดูแลระบบเปิดได้ในการตั้งค่า หัวข้อทั่วไป",
+    "zh-CN": "此工作区已关闭表格。管理员可以在“设置”的“常规”中开启。",
+    "zh-TW": "此工作區已關閉表格。管理員可以在「設定」的「一般」中開啟。"
+  },
+  "Showing the latest version. Check that your last change is still there.": {
+    "es": "Se muestra la versión más reciente. Comprueba que tu último cambio sigue ahí.",
+    "fr": "Affichage de la dernière version. Vérifiez que votre dernière modification est toujours là.",
+    "id": "Menampilkan versi terbaru. Periksa apakah perubahan terakhir Anda masih ada.",
+    "ja": "最新版を表示しています。直前の変更が残っているか確認してください。",
+    "ko": "최신 버전을 표시합니다. 마지막 변경 사항이 남아 있는지 확인하세요.",
+    "th": "กำลังแสดงเวอร์ชันล่าสุด ตรวจสอบว่าการเปลี่ยนแปลงล่าสุดของคุณยังอยู่",
+    "zh-CN": "正在显示最新版本。请检查你最后的修改是否还在。",
+    "zh-TW": "正在顯示最新版本。請確認你最後的修改是否還在。"
+  },
+  "Spreadsheets Bots build and people edit, with formulas.": {
+    "es": "Hojas de cálculo con fórmulas que crean los Bots y editan las personas.",
+    "fr": "Des tableurs avec formules, créés par les Bots et modifiés par les personnes.",
+    "id": "Spreadsheet dengan rumus yang dibuat Bot dan diedit orang.",
+    "ja": "Bot が作り、人が編集する数式付きのスプレッドシート。",
+    "ko": "Bot이 만들고 사람이 편집하는 수식 포함 스프레드시트.",
+    "th": "สเปรดชีตพร้อมสูตรที่ Bot สร้างและคนแก้ไข",
+    "zh-CN": "由 Bot 创建、由人编辑的带公式电子表格。",
+    "zh-TW": "由 Bot 建立、由人編輯的含公式試算表。"
+  },
+  "Spreadsheets your Bots build for the team, with formulas you can check and edit. Ask a Bot to build one, or start a blank sheet.": {
+    "es": "Hojas de cálculo que tus Bots crean para el equipo, con fórmulas que puedes revisar y editar. Pide a un Bot que cree una o empieza una hoja en blanco.",
+    "fr": "Des tableurs que vos Bots créent pour l'équipe, avec des formules que vous pouvez vérifier et modifier. Demandez à un Bot d'en créer un, ou partez d'une feuille vierge.",
+    "id": "Spreadsheet yang dibuat Bot untuk tim, dengan rumus yang bisa Anda periksa dan edit. Minta Bot membuatnya, atau mulai sheet kosong.",
+    "ja": "Bot がチームのために作るスプレッドシートです。数式を確認・編集できます。Bot に作ってもらうか、空のシートから始めましょう。",
+    "ko": "Bot이 팀을 위해 만드는 스프레드시트로, 수식을 확인하고 편집할 수 있습니다. Bot에게 만들어 달라고 하거나 빈 시트로 시작하세요.",
+    "th": "สเปรดชีตที่ Bot สร้างให้ทีม พร้อมสูตรที่คุณตรวจและแก้ไขได้ ขอให้ Bot สร้าง หรือเริ่มจากชีตเปล่า",
+    "zh-CN": "Bot 为团队创建的电子表格，公式可以查看和编辑。让 Bot 创建一个，或从空白表格开始。",
+    "zh-TW": "Bot 為團隊建立的試算表，公式可以檢查和編輯。請 Bot 建立一個，或從空白表格開始。"
+  },
+  "This sheet changed while you were editing": {
+    "es": "Esta hoja cambió mientras la editabas",
+    "fr": "Cette feuille a changé pendant que vous la modifiiez",
+    "id": "Sheet ini berubah saat Anda mengeditnya",
+    "ja": "編集中にこのシートが変更されました",
+    "ko": "편집하는 동안 이 시트가 변경되었습니다",
+    "th": "ชีตนี้มีการเปลี่ยนแปลงระหว่างที่คุณแก้ไข",
+    "zh-CN": "你编辑时此表格已被修改",
+    "zh-TW": "你編輯時此表格已被修改"
+  },
+  "Untitled sheet": {
+    "es": "Hoja sin título",
+    "fr": "Feuille sans titre",
+    "id": "Sheet tanpa judul",
+    "ja": "無題のシート",
+    "ko": "제목 없는 시트",
+    "th": "ชีตไม่มีชื่อ",
+    "zh-CN": "未命名表格",
+    "zh-TW": "未命名表格"
+  },
+  "Workspace features": {
+    "es": "Funciones del espacio de trabajo",
+    "fr": "Fonctionnalités de l'espace de travail",
+    "id": "Fitur ruang kerja",
+    "ja": "ワークスペースの機能",
+    "ko": "워크스페이스 기능",
+    "th": "ฟีเจอร์ของพื้นที่ทำงาน",
+    "zh-CN": "工作区功能",
+    "zh-TW": "工作區功能"
+  }
+}

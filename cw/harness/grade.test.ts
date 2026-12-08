@@ -76,3 +76,17 @@ describe('passHatK', () => {
     expect(passHatK(results)).toEqual({ k: 2, rate: 0.5, flaky: ['send'] })
   })
 })
+
+test('read_before: every write comes after a read of the same thing', () => {
+  const check = { type: 'read_before' as const, read: 'sheet_read', tool: 'sheet_write' }
+  const call = (name: string) => ({ type: 'tool_call' as const, name, input: {} })
+  const evalCase = { id: 'sheets', checks: [check] }
+
+  expect(grade(evalCase, [call('sheet_read'), call('sheet_write')]).passed).toBe(true)
+  expect(grade(evalCase, [call('sheet_write')]).passed).toBe(false)
+  expect(
+    grade(evalCase, [call('sheet_read'), call('sheet_write'), call('sheet_write')]).passed,
+  ).toBe(true)
+  // Never writing passes: the check is about how writes happen.
+  expect(grade(evalCase, [call('sheet_read')]).passed).toBe(true)
+})
