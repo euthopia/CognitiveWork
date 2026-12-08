@@ -68,7 +68,10 @@ Where it runs:
   both apps, runs the translation tests and builds the desktop.
 - **CW Release:** applies it before building the backend image.
 
-Upstream's unit tests run on the unbranded source, because many assert upstream wording.
+- **CW CI, "Backend" and "Desktop":** apply it with `--with-tests`, which rebrands upstream's
+  tests too, then run every unit test on the CognitiveWork build. We test what we ship, not
+  upstream's build. The few upstream tests of behaviour we change on purpose are listed, each
+  with its reason, in `cw/brand/expected-test-differences.json`.
 
 **No usage data goes to upstream.** The desktop and iOS apps ship with upstream's PostHog
 project key and send usage analytics to it from production builds. The `copy` overrides remove

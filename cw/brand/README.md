@@ -63,14 +63,30 @@ On a single-colour job, use the mark in Signal Green, Ink, black or white. Never
 ## How the product gets it
 
 `bun cw/brand/apply.ts <source root>` runs in CI and in the release workflow, never on your
-working tree. It does three things, then fails the build if any upstream brand is left:
+working tree. It does the following, then fails the build if any upstream brand is left:
 
 - replaces upstream positioning with the `copy` overrides in `brand.json`, such as the
   tagline and its translations
 - renames "Nuphos" as wording to CognitiveWork across the desktop, backend, iOS and Android
   sources and catalogs
-- points `nuphos.ai` addresses at `cognitivexr.app`
+- points the `nuphos.ai` domain at `cognitivexr.app` wherever it appears: URLs, bare hosts,
+  email addresses, any case, and regex-escaped (`nuphos\.ai`). `api.` goes to our API host.
 - sets the desktop app's identity and swaps in the icons and logos
+
+### Testing the CognitiveWork build
+
+Every unit test in CI runs on the branded build, not on upstream's. `--with-tests` rebrands the
+tests and e2e scenarios too, so they expect CognitiveWork wording and addresses:
+
+```bash
+bun cw/brand/apply.ts <copy of the repo> --with-tests
+```
+
+A few upstream tests check behaviour we change on purpose. Each is listed with its reason in
+[`expected-test-differences.json`](expected-test-differences.json): `skip` marks a test skipped
+by its exact name (the build fails if upstream renames it), and `keep` leaves a test file from a
+given line on as upstream wrote it, such as fixtures that copy upstream's runtime image byte for byte. Add one
+only for a deliberate product difference, never to hide a regression.
 
 It leaves alone code identifiers, settings, headers and `nuphos://` links (names other code
 matches), and `LICENSE` and `NOTICE`, whose attribution Apache-2.0 requires.

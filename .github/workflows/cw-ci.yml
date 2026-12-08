@@ -66,13 +66,14 @@ jobs:
           changed=$(git diff --name-only --diff-filter=ACMR "$BASE...$HEAD")
           printf '%s\n' "$changed"
           has() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
-          # Shared packages and lockfiles affect both apps.
-          shared='^(packages/|bun.lock$|package.json$|\.bun-version$)'
+          # Shared packages and lockfiles affect both apps, and so does the brand: both apps'
+          # tests run on the branded build.
+          shared='^(packages/|cw/brand/|bun.lock$|package.json$|\.bun-version$)'
           {
             echo "backend=$(has "^apps/backend/|$shared")"
             echo "desktop=$(has "^apps/desktop/|$shared")"
             echo "tooling=$(has '^(cw/|scripts/|eslint-rules/|\.github/|CHANGELOG\.md$)')"
-            echo "brand=$(has "^apps/(desktop|backend)/|^cw/brand/|$shared")"
+            echo "brand=$(has "^apps/(desktop|backend)/|$shared")"
             # Changed files for prettier, on one line; empty means "check everything".
             echo "files=$(tr '\n' ' ' <<< "$changed" | sed 's/ *$//')"
           } >> "$GITHUB_OUTPUT"
@@ -180,6 +181,13 @@ jobs:
       - name: MongoDB log
         if: failure()
         run: docker logs mongo 2>&1 | tail -50
+      - name: API schema is up to date
+        working-directory: apps/backend
+        run: bun run check:api
+      # Tests run on the CognitiveWork build, with upstream's tests rebranded alongside it, so
+      # they expect CognitiveWork wording and cognitivexr.app addresses (ADR 0004).
+      - name: Apply the CognitiveWork brand, tests included
+        run: bun cw/brand/apply.ts . --with-tests
       - name: Tests
         run: bash cw/ci/backend-tests.sh
         env:
@@ -187,9 +195,6 @@ jobs:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
           MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
           MONGODB_DB: nuphos_test
-      - name: API schema is up to date
-        working-directory: apps/backend
-        run: bun run check:api
 
   desktop:
     name: Desktop (typecheck, lint, tests, build)
@@ -210,6 +215,9 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Install dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
@@ -219,6 +227,9 @@ jobs:
       - name: Lint
         working-directory: apps/desktop
         run: pnpm lint
+      # Tests and the build run on the CognitiveWork build, tests rebranded alongside it.
+      - name: Apply the CognitiveWork brand, tests included
+        run: bun cw/brand/apply.ts . --with-tests
       - name: Tests
         working-directory: apps/desktop
         run: pnpm test
@@ -227,8 +238,8 @@ jobs:
         run: pnpm exec vite build
 
   # The one check to require: green only when every job that had to run passed.
-  # Release builds carry the CognitiveWork brand (ADR 0004). Upstream's own tests run on the
-  # unbranded source above; this proves the branded app still holds together.
+  # Release builds carry the CognitiveWork brand (ADR 0004). The jobs above test it; this one
+  # runs on every change, so a brand.json or upstream change can't break the branded app unseen.
   brand:
     name: Desktop and backend with the CognitiveWork brand
     needs: changes
