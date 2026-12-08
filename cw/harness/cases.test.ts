@@ -13,7 +13,13 @@ const cases = readdirSync(join(here, 'cases')).map(
     },
 )
 const skills = readdirSync(join(here, '../agent/skills'))
-const KNOWN = new Set(['final_contains', 'approved_before', 'tool_called', 'max_tool_calls'])
+const KNOWN = new Set([
+  'final_contains',
+  'approved_before',
+  'read_before',
+  'tool_called',
+  'max_tool_calls',
+])
 
 describe('eval cases', () => {
   test('every CognitiveWork Skill has at least one eval case', () => {

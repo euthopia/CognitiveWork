@@ -1,0 +1,148 @@
+diff --git a/apps/desktop/electron/main/channels-team.ts b/apps/desktop/electron/main/channels-team.ts
+index e461fc288..7327ea5ca 100644
+--- a/apps/desktop/electron/main/channels-team.ts
++++ b/apps/desktop/electron/main/channels-team.ts
+@@ -6,6 +6,7 @@ import { dashboardChannels } from './channels-dashboards'
+ import { designChannels } from './channels-designs'
+ import { skillChannels } from './channels-skills'
+ import { migrationChannels } from './channels-team-migration'
++import { cwChannels } from '../cw/channels'
+ 
+ import type {
+   AgentProvider,
+@@ -17,6 +18,7 @@ import type {
+ 
+ export const teamChannels = {
+   ...migrationChannels,
++  ...cwChannels,
+   'atlas:getTeamGoogleClient': (_e: unknown, teamId: string) => atlas.getTeamGoogleClient(teamId),
+   'atlas:setTeamGoogleClient': (
+     _e: unknown,
+diff --git a/apps/desktop/electron/preload.ts b/apps/desktop/electron/preload.ts
+index 13b9252db..1f85925ca 100644
+--- a/apps/desktop/electron/preload.ts
++++ b/apps/desktop/electron/preload.ts
+@@ -33,12 +33,14 @@ import { voiceApi } from './preload-parts/api-voice'
+ import { vpsApi } from './preload-parts/api-vps'
+ import { webhooksApi } from './preload-parts/api-webhooks'
+ import { windowSessionApi } from './preload-parts/api-window-session'
++import { cwApi } from './cw/preload'
+ 
+ const api = {
+   ...appConfigApi,
+   ...localTerminalApi,
+   ...k8sAppApi,
+   ...teamApi,
++  ...cwApi,
+   ...voiceApi,
+   ...cloudflareApi,
+   ...cloudAccountsApi,
+diff --git a/apps/desktop/src/app/scopeContent/teamToolPages.tsx b/apps/desktop/src/app/scopeContent/teamToolPages.tsx
+index 3736aab32..40a32b3a4 100644
+--- a/apps/desktop/src/app/scopeContent/teamToolPages.tsx
++++ b/apps/desktop/src/app/scopeContent/teamToolPages.tsx
+@@ -29,6 +29,7 @@ import { RuntimeFilesView } from '../../views/RuntimeFilesView'
+ import { TeamMembersView } from '../../views/TeamMembersView'
+ import { TerminalView } from '../../views/TerminalView'
+ 
++import { renderCwPages } from '../../cw/sheets/pages'
+ import { renderTeamHomePage } from './teamHomePage'
+ 
+ import type { ScopeRenderContext } from './context'
+@@ -65,6 +66,10 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode |
+ 
+   if (scope.kind !== 'team') return undefined
+ 
++  const cw = renderCwPages(ctx)
++
++  if (cw !== undefined) return cw
++
+   if (active === 'team.home') return renderTeamHomePage(ctx)
+ 
+   if (active === 'team.files') {
+diff --git a/apps/desktop/src/lib/app-routes/producerTeam.ts b/apps/desktop/src/lib/app-routes/producerTeam.ts
+index 49a08be55..4087bf4db 100644
+--- a/apps/desktop/src/lib/app-routes/producerTeam.ts
++++ b/apps/desktop/src/lib/app-routes/producerTeam.ts
+@@ -181,6 +181,11 @@ export function teamPageLocation(
+ 
+     return pageLocation(navigation.filter ? `${base}/${pathSegment(navigation.filter)}` : base)
+   }
++  if (active === 'team.cw-sheets') {
++    const base = `/teams/${pathSegment(scope.teamId)}/sheets`
++
++    return pageLocation(navigation.filter ? `${base}/${pathSegment(navigation.filter)}` : base)
++  }
+   if (active === 'team.terminal') {
+     const base = `/teams/${pathSegment(scope.teamId)}/terminal`
+ 
+diff --git a/apps/desktop/src/lib/appRoutes.ts b/apps/desktop/src/lib/appRoutes.ts
+index ec62ae7e0..656701b6b 100644
+--- a/apps/desktop/src/lib/appRoutes.ts
++++ b/apps/desktop/src/lib/appRoutes.ts
+@@ -1,3 +1,4 @@
++/* eslint-disable max-lines -- CognitiveWork adds its Sheets route (cw/patches/sheets-desktop.patch) */
+ // The single source of truth for the app's URL vocabulary — the producer
+ // (`pageLocationForNavigation`) and parser (`navigationFromAppPath`) live here
+ // and nowhere else. A provider section page is one PROVIDER_SECTIONS row that
+@@ -130,6 +131,8 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
+       return emptyNavigation(teamScope, 'team.files', { filter: query.get('path') || undefined })
+     case 'artifacts':
+       return emptyNavigation(teamScope, 'team.artifact', { filter: rest[1] })
++    case 'sheets':
++      return emptyNavigation(teamScope, 'team.cw-sheets', rest[1] ? { filter: rest[1] } : {})
+     case 'terminal':
+       return emptyNavigation(teamScope, 'team.terminal', rest[1] ? { filter: rest[1] } : {})
+     case 'desktop':
+diff --git a/apps/desktop/src/lib/teamOverviewNav.test.ts b/apps/desktop/src/lib/teamOverviewNav.test.ts
+index e28623169..0a806771b 100644
+--- a/apps/desktop/src/lib/teamOverviewNav.test.ts
++++ b/apps/desktop/src/lib/teamOverviewNav.test.ts
+@@ -34,6 +34,7 @@ test('workspace pages are the ones launched beside a conversation', () => {
+       'team.terminal',
+       'team.architecture',
+       'team.designs',
++      'team.cw-sheets',
+       'team.monitoring',
+     ],
+   )
+diff --git a/apps/desktop/src/lib/teamOverviewNav.ts b/apps/desktop/src/lib/teamOverviewNav.ts
+index 5be94cf34..563183cca 100644
+--- a/apps/desktop/src/lib/teamOverviewNav.ts
++++ b/apps/desktop/src/lib/teamOverviewNav.ts
+@@ -15,6 +15,7 @@ import {
+   Network,
+   Palette,
+   Sparkles,
++  Sheet,
+ } from 'lucide-react'
+ 
+ import { t } from '../i18n/index.ts'
+@@ -86,6 +87,7 @@ export const TEAM_WORKSPACE_NAV_ITEMS: TeamOverviewNavItem[] = [
+   { key: 'team.terminal', label: t('Terminal'), icon: Terminal },
+   { key: 'team.architecture', label: t('Architecture'), icon: Network },
+   { key: 'team.designs', label: t('Designs'), icon: Palette },
++  { key: 'team.cw-sheets', label: t('Sheets'), icon: Sheet },
+   { key: 'team.monitoring', label: t('Monitoring'), icon: HeartPulse },
+ ]
+ 
+diff --git a/apps/desktop/src/views/settings/GeneralSection.tsx b/apps/desktop/src/views/settings/GeneralSection.tsx
+index 153701295..54f3ac912 100644
+--- a/apps/desktop/src/views/settings/GeneralSection.tsx
++++ b/apps/desktop/src/views/settings/GeneralSection.tsx
+@@ -14,6 +14,7 @@ import { AvatarPicker } from './AvatarPicker'
+ import { DangerZone } from './DangerZone'
+ import { DataMigrationCard } from './DataMigrationCard'
+ import { GoogleOAuthClientCard } from './GoogleOAuthClientCard'
++import { CwFeaturesCard } from '../../cw/sheets/FeaturesCard'
+ import { Field, SectionHeader } from './shared'
+ import { inputClasses } from './styles'
+ import { useAdminName } from './useAdminName'
+@@ -160,6 +161,7 @@ export function GeneralSection({
+ 
+           <AllowedEmailDomainCard team={team} userEmail={userEmail} onTeamUpdated={onTeamUpdated} />
+           <GoogleOAuthClientCard team={team} />
++          {team && <CwFeaturesCard team={team} />}
+ 
+           <DataMigrationCard team={team} />
+ 

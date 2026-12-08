@@ -1,0 +1,18 @@
+{
+  "name": "@cognitivework/sheets-editor",
+  "private": true,
+  "type": "module",
+  "description": "The Sheets editor the desktop app loads in an iframe: Univer's Apache-2.0 Sheets core.",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@univerjs/preset-sheets-core": "^1.6.3",
+    "@univerjs/presets": "^1.6.3"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

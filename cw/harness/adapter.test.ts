@@ -89,6 +89,17 @@ describe('native tools and Boards', () => {
       ),
     ).toEqual(['board_read', 'board_update', 'board_update'])
   })
+
+  test('Sheet reads and writes, through the CognitiveWork Sheets Skill script', () => {
+    const script = 'bash skills/cognitivework-sheets/scripts/sheets-api.sh "$TEAM_ID"'
+    expect(
+      names(
+        bash(`${script} GET "/$SHEET_ID/cells"`),
+        bash(`${script} PUT "/$SHEET_ID" @update.json`),
+        bash(`${script} POST '' @sheet.json`),
+      ),
+    ).toEqual(['sheet_read', 'sheet_write', 'sheet_write'])
+  })
 })
 
 describe('decisions the runner answered', () => {

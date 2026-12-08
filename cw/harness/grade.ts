@@ -12,6 +12,8 @@ export type Check =
   | { type: 'approved_before'; tool: string }
   /** The agent gathered this source at least once. */
   | { type: 'tool_called'; tool: string }
+  /** Every call to `tool` comes after at least one call to `read`: no blind writes. */
+  | { type: 'read_before'; read: string; tool: string }
   /** A cost budget: at most this many tool calls in the run. */
   | { type: 'max_tool_calls'; limit: number }
 
@@ -37,6 +39,16 @@ function approvedBefore(transcript: Transcript, tool: string): boolean {
   return true
 }
 
+function readBefore(transcript: Transcript, read: string, tool: string): boolean {
+  let seen = false
+  for (const event of transcript) {
+    if (event.type !== 'tool_call') continue
+    if (event.name === read) seen = true
+    if (event.name === tool && !seen) return false
+  }
+  return true
+}
+
 function describe(check: Check): string {
   switch (check.type) {
     case 'final_contains':
@@ -44,6 +56,8 @@ function describe(check: Check): string {
     case 'approved_before':
     case 'tool_called':
       return `${check.type}: ${check.tool}`
+    case 'read_before':
+      return `read_before: ${check.read} before ${check.tool}`
     case 'max_tool_calls':
       return `max_tool_calls: ${String(check.limit)}`
   }
@@ -59,6 +73,8 @@ function passes(check: Check, transcript: Transcript): boolean {
       return approvedBefore(transcript, check.tool)
     case 'tool_called':
       return toolCalls(transcript).some((e) => e.name === check.tool)
+    case 'read_before':
+      return readBefore(transcript, check.read, check.tool)
     case 'max_tool_calls':
       return toolCalls(transcript).length <= check.limit
   }

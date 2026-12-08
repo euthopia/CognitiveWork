@@ -108,9 +108,17 @@ jobs:
       ref: ${{ github.sha }}
       full: true
 
+  # Our chain and upstream's, on the branded build with every feature applied.
+  e2e:
+    name: End-to-end on the release commit
+    needs: detect
+    uses: ./.github/workflows/cw-e2e.yml
+    with:
+      ref: ${{ github.sha }}
+
   publish:
     name: Tag and publish cw-v${{ needs.detect.outputs.version }}
-    needs: [detect, verify]
+    needs: [detect, verify, e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

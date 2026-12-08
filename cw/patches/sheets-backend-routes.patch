@@ -1,0 +1,50 @@
+diff --git a/apps/backend/src/routes/route-access.json b/apps/backend/src/routes/route-access.json
+index b3d697502..50d089012 100644
+--- a/apps/backend/src/routes/route-access.json
++++ b/apps/backend/src/routes/route-access.json
+@@ -1082,5 +1082,13 @@
+   "GET /agent/conversations/:sessionId/guest-chats": "user",
+   "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
+   "GET /agent/team-directory": "user",
++  "GET /teams/:teamId/cw/features": "member",
++  "PUT /teams/:teamId/cw/features": "admin",
++  "GET /teams/:teamId/cw/sheets": "member",
++  "POST /teams/:teamId/cw/sheets": "editor",
++  "GET /teams/:teamId/cw/sheets/:sheetId": "member",
++  "GET /teams/:teamId/cw/sheets/:sheetId/cells": "member",
++  "PUT /teams/:teamId/cw/sheets/:sheetId": "editor",
++  "DELETE /teams/:teamId/cw/sheets/:sheetId": "editor",
+   "PATCH /agent/conversations/:sessionId/visibility": "user"
+ }
+diff --git a/apps/backend/src/routes/teams.ts b/apps/backend/src/routes/teams.ts
+index 35c0ab2b6..7681eb18d 100644
+--- a/apps/backend/src/routes/teams.ts
++++ b/apps/backend/src/routes/teams.ts
+@@ -1,6 +1,7 @@
+ import { Hono } from 'hono'
+ import { z } from 'zod'
+ 
++import { cwRoutes } from '@/cw/sheets/routes'
+ import { getAgentStats, isTimeZone } from '@/lib/agent/agent-stats'
+ import { boxUsageView } from '@/lib/agent/devices/box-instabox-limit'
+ import { listBoxUsageHistory } from '@/lib/agent/devices/box-usage-history'
+@@ -232,6 +233,7 @@ teamScoped.route('/architecture-diagrams', architectureDiagramsRoutes)
+ teamScoped.route('/designs', designsRoutes)
+ teamScoped.route('/board-folders', boardFoldersRoutes)
+ teamScoped.route('/boards', boardsRoutes)
++teamScoped.route('/cw', cwRoutes)
+ teamScoped.route('/dashboards', nuphosDashboardsRoutes)
+ // Alias for desktop builds that predate the Dashboards rename.
+ teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
+diff --git a/apps/backend/src/routes/teams/conversation-api-routes.ts b/apps/backend/src/routes/teams/conversation-api-routes.ts
+index 35c954e53..836a3ba5f 100644
+--- a/apps/backend/src/routes/teams/conversation-api-routes.ts
++++ b/apps/backend/src/routes/teams/conversation-api-routes.ts
+@@ -79,6 +79,7 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
+   { method: '*', path: /^\/(?:cost-)?dashboards(?:\/|$)/u },
+   { method: '*', path: /^\/architecture-diagrams(?:\/|$)/u },
+   { method: '*', path: /^\/designs(?:\/|$)/u },
++  { method: '*', path: /^\/cw\/sheets(?:\/|$)/u },
+   { method: '*', path: /^\/agent-triggers(?:\/|$)/u },
+   { method: '*', path: /^\/agent-reminders(?:\/|$)/u },
+   { method: '*', path: /^\/knowledge(?:\/|$)/u },

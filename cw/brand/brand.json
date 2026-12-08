@@ -88,7 +88,13 @@
   ],
   "descriptor": "AI coworkers for the whole team",
   "overlays": {
-    "apps/backend/src/lib/agent/builtin-skills/skills": "cw/agent/skills"
+    "apps/backend/src/lib/agent/builtin-skills/skills": "cw/agent/skills",
+    "apps/backend/src/cw/sheets": "cw/features/sheets/backend",
+    "apps/desktop/src/cw/sheets": "cw/features/sheets/desktop",
+    "apps/desktop/electron/cw": "cw/features/sheets/electron",
+    "apps/desktop/public/cw-sheets": "cw/features/sheets/editor/dist",
+    "scripts/e2e/cw": "cw/features/sheets/e2e/scenarios",
+    "scripts/e2e/chains": "cw/features/sheets/e2e/chains"
   },
   "prompt": {
     "target": "apps/backend/src/lib/agent/prompts/atlas-agent-system.md",
@@ -99,5 +105,7 @@
       "Never self-limit",
       "Authorized operation, and active testing needs consent"
     ]
-  }
+  },
+  "builds": ["cw/features/sheets/editor"],
+  "translations": ["cw/features/sheets/i18n.json"]
 }

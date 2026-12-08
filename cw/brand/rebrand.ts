@@ -122,3 +122,22 @@ export function skipTests(source: string, names: string[]): string {
     )
   }, source)
 }
+
+/**
+ * Our features' wording added to a translation catalog. Each entry needs this locale's
+ * translation, and none may take a key upstream already uses: both fail the build.
+ */
+export function mergeTranslations(
+  catalog: Record<string, string>,
+  ours: Record<string, Record<string, string>>,
+  locale: string,
+): Record<string, string> {
+  const merged = { ...catalog }
+  for (const [key, translations] of Object.entries(ours)) {
+    if (key in catalog) throw new Error(`"${key}" is already in upstream's ${locale} catalog`)
+    const value = translations[locale]
+    if (!value) throw new Error(`"${key}" has no ${locale} translation`)
+    merged[key] = value
+  }
+  return Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
